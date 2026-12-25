@@ -32,6 +32,9 @@
   const SNIPER_RETICLE_PATH = 'projectiles/sniper_reticle.png';
   const HELICOPTER_PATH = 'projectiles/helicopter.png';
   const ELECTRIC_TRAP_PATH = 'traps/elektrik_tuzagi.png';
+  const WINE_GLASS_PATH = 'props/wine_glass.png';
+  const CASINO_CHIPS_PATH = 'props/casino_chips.png';
+  const BUNKER_HAZARD_TEX_PATH = 'textures/bunker_armor_hazard.jpeg';
 
   // Her kule ve kahraman için silah namlu ucu (muzzle) offsetleri (sprite yüksekliğine oranlı)
   const MUZZLE_OFFSETS = {
@@ -1628,8 +1631,10 @@
       notify('Protein Tozu Kutusu! Devasa yumruk iniyor — tüm zombilerin canı %30 azaldı!');
     } else if (hero.id === 'hero-bazrcan' && targetArg) {
       playSfx('bazrcan_snipe');
-      // Harita dışından keskin nişancı lazeri (Hitman Bazrcan Efsanevi: kalın altın-kırmızı suikast lazeri + kıvılcım!)
-      const isHitman = Boolean(heroUnit.skin && heroUnit.skin.id === 'skin-bazrcan-hitman');
+      // Harita dışından keskin nişancı lazeri (Hitman / Kırmızı Halı Bazrcan: kalın altın-kırmızı suikast lazeri!)
+      const isHitman = Boolean(
+        heroUnit.skin && (heroUnit.skin.id === 'skin-bazrcan-hitman' || heroUnit.skin.id === 'skin-bazrcan-kirmizi-hali')
+      );
       const offOriginU = targetArg.u < 0.25 ? -0.05 : 1.05;
       const offOriginV = -0.06;
       spawnOffmapLaser(offOriginU, offOriginV, targetArg.u, targetArg.v, isHitman ? '#f59e0b' : '#ef4444', isHitman ? 0.46 : 0.38, isHitman);
@@ -1647,12 +1652,14 @@
       playSfx('ability_buff');
       game.globalBuffs.botEcoDebuffTimer = ab.duration;
       if (game.isOnline && window.OnlineRoom) window.OnlineRoom.sendEvent({ type: 'ability_cekmen' });
-      // 10 adet poker_card.png yelpaze gibi dönerek fırlar + altın kıvılcımlar!
+      // 10 adet poker_card.png yelpaze gibi dönerek fırlar (Kasa Arkası Çekmen: casino_chips.png fişleriyle!)
+      const isCasinoSkin = Boolean(heroUnit.skin && heroUnit.skin.id === 'skin-cekmen-kasa-arkasi');
       for (let k = 0; k < 10; k += 1) {
         const ang = (Math.PI * 2 * k) / 10;
         const destU = heroUnit.u + Math.cos(ang) * 0.22;
         const destV = heroUnit.v + Math.sin(ang) * 0.26;
-        spawnSpinningSpriteProjectile(heroUnit.u, heroUnit.v, destU, destV, POKER_CARD_PATH, 32, 26, 0.55);
+        const projImg = isCasinoSkin && k % 2 === 1 ? CASINO_CHIPS_PATH : POKER_CARD_PATH;
+        spawnSpinningSpriteProjectile(heroUnit.u, heroUnit.v, destU, destV, projImg, 32, 26, 0.55);
       }
       spawnSmokeBurst(heroUnit.u, heroUnit.v, '#facc15', 14, 0.07);
       spawnRingEffect(0.75, 0.5, 0.22, '#a855f7', 0.6);
@@ -2127,10 +2134,16 @@
         });
       }
     } else if (u.def.id === 'hero-is-adami-mencik') {
-      // Efsanevi Ayyaş Mencik: Çanta yerine dönen Bira Şişesi + köpük/cam sıçrama efekti!
+      // Efsanevi Ayyaş Mencik: Bira Şişesi | Efsanevi Don'un Vekili Mencik: Şarap Kadehi (wine_glass.png)!
       const isAyyas = Boolean(u.skin && u.skin.id === 'skin-mencik-ayyas');
+      const isDonVekili = Boolean(u.skin && u.skin.id === 'skin-mencik-don-vekili');
       playSfx('shoot_piyade');
-      if (isAyyas) {
+      if (isDonVekili) {
+        spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, WINE_GLASS_PATH, 30, 18, 0.24);
+        spawnSmokeBurst(target.u, target.v, '#9f1239', 6, 0.034);
+        spawnSmokeBurst(target.u, target.v, '#fda4af', 4, 0.032);
+        spawnRingEffect(target.u, target.v, 0.03, '#e11d48', 0.26);
+      } else if (isAyyas) {
         spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, BEER_BOTTLE_PATH, 30, 18, 0.24);
         spawnSmokeBurst(target.u, target.v, '#f8fafc', 6, 0.032);
         spawnSmokeBurst(target.u, target.v, '#84cc16', 5, 0.036);
@@ -2208,7 +2221,9 @@
       );
       if (second) damageZombie(second, dmg * 0.85, { sourceUnit: u, armorPierce: true });
     } else {
-      const isHitman = u.def.id === 'hero-bazrcan' && Boolean(u.skin && u.skin.id === 'skin-bazrcan-hitman');
+      const isHitman =
+        u.def.id === 'hero-bazrcan' &&
+        Boolean(u.skin && (u.skin.id === 'skin-bazrcan-hitman' || u.skin.id === 'skin-bazrcan-kirmizi-hali'));
       playSfx(u.def.id === 'hero-bazrcan' ? 'shoot_sniper' : 'shoot_piyade');
       if (isHitman) {
         // Efsanevi Hitman Bazrcan: Gümüş-altın 9mm susturuculu mermi
@@ -2289,7 +2304,9 @@
         const bonus = 50 + (game.round - 1) * 25;
         game.playerCash += bonus;
         const isAyyas = Boolean(game.playerHeroUnit.skin && game.playerHeroUnit.skin.id === 'skin-mencik-ayyas');
-        spawnHeroPopVfx(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.05, isAyyas ? BEER_BOTTLE_PATH : BRIEFCASE_PATH, 78, 0.8);
+        const isDonVekili = Boolean(game.playerHeroUnit.skin && game.playerHeroUnit.skin.id === 'skin-mencik-don-vekili');
+        const popProp = isDonVekili ? WINE_GLASS_PATH : isAyyas ? BEER_BOTTLE_PATH : BRIEFCASE_PATH;
+        spawnHeroPopVfx(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.05, popProp, 78, 0.8);
         spawnSmokeBurst(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.02, '#facc15', 14, 0.065);
         spawnFloatingText(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.06, `+$${bonus}!`, '#facc15');
         notify(`İş Adamı Mencik tur bonusu: +$${bonus}!`);
@@ -2536,7 +2553,18 @@
           damageZombie(t, b.calcDmg(t), b.dmgOpts || {});
         } else {
           playSfx('shoot_piyade');
-          spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, t.u, t.v, POKER_CARD_PATH, 24, 24, 0.19);
+          const useChips =
+            b.unit.skin && b.unit.skin.id === 'skin-cekmen-kasa-arkasi' && Math.random() < 0.45;
+          spawnSpinningSpriteProjectile(
+            muzzle.u,
+            muzzle.v,
+            t.u,
+            t.v,
+            useChips ? CASINO_CHIPS_PATH : POKER_CARD_PATH,
+            24,
+            24,
+            0.19
+          );
           damageZombie(t, b.dmg, { sourceUnit: b.unit });
         }
       }
@@ -3025,6 +3053,25 @@
     game.groundZones.forEach((gz) => {
       if (gz.type === 'electric_trap') {
         const pulse = 0.72 + Math.sin(performance.now() * 0.015) * 0.28;
+        const cx = gz.u * viewW;
+        const cy = gz.v * viewH;
+        // Bunker Prototipi kostümü aktifse tuzağın altında zırhlı tehlike dokusu kaplaması göster
+        const isBunkerSkin = Boolean(
+          gz.owner && gz.owner.skin && gz.owner.skin.id === 'skin-ustun-bunker-prototipi'
+        );
+        if (isBunkerSkin) {
+          const hazTex = getImage(BUNKER_HAZARD_TEX_PATH);
+          if (hazTex && hazTex.complete && hazTex.naturalWidth > 0) {
+            const radPx = gz.radiusNorm * viewW;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, radPx, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.globalAlpha = 0.55;
+            ctx.drawImage(hazTex, cx - radPx, cy - radPx, radPx * 2, radPx * 2);
+            ctx.restore();
+          }
+        }
         drawRangeCircle(
           gz.u,
           gz.v,
@@ -3032,8 +3079,6 @@
           `rgba(56, 189, 248, ${0.65 * pulse + 0.25})`,
           'rgba(56, 189, 248, 0.18)'
         );
-        const cx = gz.u * viewW;
-        const cy = gz.v * viewH;
         const trapImg = getImage(ELECTRIC_TRAP_PATH);
         if (trapImg && trapImg.complete && trapImg.naturalWidth > 0) {
           const sz = Math.max(46, viewH * 0.088);
@@ -4776,6 +4821,9 @@
     getImage(SNIPER_RETICLE_PATH);
     getImage(HELICOPTER_PATH);
     getImage(ELECTRIC_TRAP_PATH);
+    getImage(WINE_GLASS_PATH);
+    getImage(CASINO_CHIPS_PATH);
+    getImage(BUNKER_HAZARD_TEX_PATH);
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
     containerEl = container;

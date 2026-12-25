@@ -4084,6 +4084,32 @@ button {
   font-weight: 800;
 }
 
+.skin-opt-btn {
+  position: relative;
+}
+
+.skin-prop-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px !important;
+  height: 22px !important;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+  pointer-events: none;
+}
+
+.skin-opt-btn--mythic {
+  border-color: rgba(225, 29, 72, 0.9) !important;
+  box-shadow: 0 0 18px rgba(225, 29, 72, 0.35), inset 0 0 10px rgba(251, 191, 36, 0.2);
+}
+
+.roulette-item--mythic {
+  border-color: #e11d48 !important;
+  background: linear-gradient(160deg, rgba(159, 18, 57, 0.45), rgba(20, 10, 14, 0.95)) !important;
+  box-shadow: 0 0 16px rgba(225, 29, 72, 0.45);
+}
+
 .tower-card--locked {
   opacity: 0.92;
 }

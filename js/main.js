@@ -1012,6 +1012,12 @@
             .map((s) => {
               const owned = isSkinUnlocked(s.id);
               const isAct = Boolean(equippedSkin && equippedSkin.id === s.id);
+              const bgStyle = s.textureBg
+                ? `style="background-image: linear-gradient(180deg, rgba(12,16,14,0.48), rgba(12,16,14,0.84)), url('${encodeURI(s.textureBg)}'); background-size: cover; background-position: center;"`
+                : '';
+              const propBadge = s.propImage
+                ? `<img class="skin-prop-badge" src="${encodeURI(s.propImage)}" alt="">`
+                : '';
               return `
                 <button
                   type="button"
@@ -1019,7 +1025,9 @@
                   data-equip-skin-hero="${hero.id}"
                   data-equip-skin-id="${s.id}"
                   title="${owned ? s.description : 'Kilitli — Kostüm Kasasından çıkar!'}"
+                  ${bgStyle}
                 >
+                  ${propBadge}
                   <img src="${encodeURI(s.image)}" alt="${s.name}">
                   <span>${owned ? s.name : `🔒 ${s.name}`}</span>
                 </button>
@@ -1235,14 +1243,16 @@
     const r = Math.random();
     let targetRarity = 'common';
     if (highOdds) {
-      if (r < 0.20) targetRarity = 'legendary';
-      else if (r < 0.55) targetRarity = 'epic';
+      if (r < 0.05) targetRarity = 'mythic';
+      else if (r < 0.22) targetRarity = 'legendary';
+      else if (r < 0.56) targetRarity = 'epic';
       else if (r < 0.88) targetRarity = 'rare';
       else targetRarity = 'common';
     } else {
-      if (r < 0.06) targetRarity = 'legendary';
-      else if (r < 0.23) targetRarity = 'epic';
-      else if (r < 0.55) targetRarity = 'rare';
+      if (r < 0.015) targetRarity = 'mythic';
+      else if (r < 0.07) targetRarity = 'legendary';
+      else if (r < 0.24) targetRarity = 'epic';
+      else if (r < 0.56) targetRarity = 'rare';
       else targetRarity = 'common';
     }
     const pool = SKINS.filter((s) => s.rarity === targetRarity);

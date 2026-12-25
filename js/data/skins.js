@@ -9,14 +9,16 @@ window.TDData.skinRarityRefund = {
   common: 25,
   rare: 50,
   epic: 75,
-  legendary: 100
+  legendary: 100,
+  mythic: 150
 };
 
 window.TDData.skinRarityMeta = {
   common:    { label: 'SIRADAN',  color: '#94a3b8' },
   rare:      { label: 'NADİR',    color: '#38bdf8' },
   epic:      { label: 'DESTANSI', color: '#a855f7' },
-  legendary: { label: 'EFSANEVİ', color: '#f59e0b' }
+  legendary: { label: 'EFSANEVİ', color: '#f59e0b' },
+  mythic:    { label: 'MİSTİK',   color: '#e11d48' }
 };
 
 window.TDData.skins = [
@@ -101,5 +103,102 @@ window.TDData.skins = [
     hasCustomVfx: true,
     vfxNote: 'Özel Efekt: Gümüş-altın susturucu mermisi + kalın altın-kırmızı suikast lazeri!',
     description: 'Efsanevi kostüm! Gümüş-altın izli mermi ve çift katmanlı altın-kırmızı suikast lazeri kullanır.'
+  },
+  {
+    id: 'skin-mirik-gece-vardiyasi',
+    heroId: 'hero-pasta-mirik',
+    name: 'Gece Vardiyası Mırık',
+    rarity: 'common',
+    rarityLabel: 'Sıradan',
+    image: 'skins/mirik_gece_vardiyasi.png',
+    hasCustomVfx: false,
+    description: 'Gece mesaisine kalan yorgun ama tehlikeli Pasta Mırık kostümü.'
+  },
+  {
+    id: 'skin-samet-tatil-modu',
+    heroId: 'hero-yiyen-samet',
+    name: 'Tatil Modu Samet',
+    rarity: 'common',
+    rarityLabel: 'Sıradan',
+    image: 'skins/samet_tatil_modu.png',
+    hasCustomVfx: false,
+    description: 'Güneş gözlüğü ve tatil havasıyla cepheye inen Yiyen Samet kostümü.'
+  },
+  {
+    id: 'skin-canikli-orman-gozcusu',
+    heroId: 'hero-korucu-canikli',
+    name: 'Orman Gözcüsü Canikli',
+    rarity: 'rare',
+    rarityLabel: 'Nadir',
+    image: 'skins/canikli_orman_gozcusu.png',
+    hasCustomVfx: false,
+    description: 'Orman kamuflajlı keskin nişancı Korucu Canikli kostümü.'
+  },
+  {
+    id: 'skin-dodi-saha-testcisi',
+    heroId: 'hero-teknoloji-uzmani-dodi',
+    name: 'Saha Testçisi Dodi',
+    rarity: 'rare',
+    rarityLabel: 'Nadir',
+    image: 'skins/dodi_saha_testcisi.png',
+    hasCustomVfx: false,
+    description: 'Yeni prototipleri bizzat cephede deneyen Saha Testçisi Dodi kostümü.'
+  },
+  {
+    id: 'skin-arhan-kis-cephesi',
+    heroId: 'hero-arhan-hoca',
+    name: 'Kış Cephesi Arhan Hoca',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    image: 'skins/arhan_kis_cephesi.png',
+    hasCustomVfx: false,
+    description: 'Dondurucu kış cephesi teçhizatlı Arhan Hoca kostümü.'
+  },
+  {
+    id: 'skin-cekmen-kasa-arkasi',
+    heroId: 'hero-kumarbaz-cekmen',
+    name: 'Kasa Arkası Çekmen',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    image: 'skins/cekmen_kasa_arkasi.png',
+    propImage: 'props/casino_chips.png',
+    hasCustomVfx: true,
+    vfxNote: 'Özel Efekt: Aktif yetenek ve kart serisinde kumarhane fişleri (casino_chips) saçar!',
+    description: 'VIP kasa arkası müdürü Çekmen kostümü — özel kumarhane fişi rozet/efektiyle.'
+  },
+  {
+    id: 'skin-mencik-don-vekili',
+    heroId: 'hero-is-adami-mencik',
+    name: 'Don\'un Vekili Mencik',
+    rarity: 'legendary',
+    rarityLabel: 'Efsanevi',
+    image: 'skins/mencik_don_vekili.png',
+    propImage: 'props/wine_glass.png',
+    hasCustomVfx: true,
+    vfxNote: 'Özel Efekt: Düz vuruşta dönen şarap kadehi (wine_glass) fırlatır ve bordo sıçrama efekti yapar!',
+    description: 'Efsanevi kostüm! Evrak çantası yerine şarap kadehi fırlatır.'
+  },
+  {
+    id: 'skin-bazrcan-kirmizi-hali',
+    heroId: 'hero-bazrcan',
+    name: 'Kırmızı Halı Bazrcan',
+    rarity: 'legendary',
+    rarityLabel: 'Efsanevi',
+    image: 'skins/bazrcan_kirmizi_hali.png',
+    hasCustomVfx: true,
+    vfxNote: 'Özel Efekt: Kırmızı-altın gala ışığı mermisi ve elit kırmızı halı nişancı lazeri!',
+    description: 'Efsanevi kostüm! Gala şıklığıyla harita dışından elit lazer desteği çağırır.'
+  },
+  {
+    id: 'skin-ustun-bunker-prototipi',
+    heroId: 'hero-ustun-yasam-formu',
+    name: 'Bunker Prototipi',
+    rarity: 'mythic',
+    rarityLabel: 'Mistik',
+    image: 'skins/ustun_yasam_bunker_prototipi.png',
+    textureBg: 'textures/bunker_armor_hazard.jpeg',
+    hasCustomVfx: true,
+    vfxNote: 'Mistik Efekt: Sığınak zırh dokulu kart & Elektrik Tuzağı altı zırhlı tehlike kaplaması!',
+    description: 'Mistik kostüm! Zırhlı tehlike dokulu sığınak prototipi ve güçlendirilmiş tuzak kaplaması.'
   }
 ];
