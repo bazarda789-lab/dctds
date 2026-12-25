@@ -2682,6 +2682,17 @@
     }
     dom.authScreen.hidden = false;
     dom.mainMenuScreen.hidden = true;
+
+    // Ana menü görünürken body.menu-active sınıfını otomatik senkronize et
+    const syncMenuActiveClass = () => {
+      const isMenuVisible = Boolean(dom.mainMenuScreen && !dom.mainMenuScreen.hidden);
+      document.body.classList.toggle('menu-active', isMenuVisible);
+    };
+    syncMenuActiveClass();
+    if (dom.mainMenuScreen && typeof MutationObserver !== 'undefined') {
+      const menuObs = new MutationObserver(syncMenuActiveClass);
+      menuObs.observe(dom.mainMenuScreen, { attributes: true, attributeFilter: ['hidden'] });
+    }
   }
 
   init();
