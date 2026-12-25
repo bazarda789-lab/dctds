@@ -2683,10 +2683,13 @@
     dom.authScreen.hidden = false;
     dom.mainMenuScreen.hidden = true;
 
-    // Ana menü görünürken body.menu-active sınıfını otomatik senkronize et
+    // Ana menü görünürken body ve menü kapsayıcısına menu-active sınıfını otomatik senkronize et
     const syncMenuActiveClass = () => {
       const isMenuVisible = Boolean(dom.mainMenuScreen && !dom.mainMenuScreen.hidden);
       document.body.classList.toggle('menu-active', isMenuVisible);
+      if (dom.mainMenuScreen) {
+        dom.mainMenuScreen.classList.toggle('menu-active', isMenuVisible);
+      }
     };
     syncMenuActiveClass();
     if (dom.mainMenuScreen && typeof MutationObserver !== 'undefined') {
