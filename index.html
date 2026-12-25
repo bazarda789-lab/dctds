@@ -68,7 +68,7 @@
       <div class="player-profile">
         <button id="open-profile-btn" class="player-avatar-btn" type="button" title="Profilim — Çerçeve, Avatar ve Lakap Özelleştir">
           <div class="framed-avatar framed-avatar--sm">
-            <img id="menu-profile-avatar" class="framed-avatar-img" src="heroes/bazrcan.png" alt="Profil">
+            <img id="menu-profile-avatar" class="framed-avatar-img" src="ui/default_avatar.svg" alt="Profil">
             <img id="menu-profile-frame" class="framed-avatar-frame" src="ui/frames/bronze.png" alt="Çerçeve">
           </div>
         </button>
@@ -327,6 +327,30 @@
         </div>
       </div>
 
+      <!-- MAÇ ÖNCESİ MERMİ TİPİ SEÇİMİ (LOADOUT — TEK OYUNCULU & 1v1) -->
+      <div id="ammo-selector-panel" class="ammo-panel">
+        <div class="ammo-panel-head">
+          <span class="ammo-panel-eyebrow">🔫 MERMİ TİPİ SEÇİMİ (BU MAÇ İÇİN)</span>
+          <span class="ammo-panel-hint">Tüm asker ve komutanların hasar hesabına uygulanır</span>
+        </div>
+        <div class="ammo-grid" id="ammo-grid">
+          <button type="button" class="ammo-card ammo-card--active" data-ammo="fmj">
+            <strong class="ammo-name">FMJ (Full Metal Jacket)</strong>
+            <span class="ammo-effect ammo-effect--pos">Tüm zombilere +%3 Hasar</span>
+          </button>
+          <button type="button" class="ammo-card" data-ammo="ap">
+            <strong class="ammo-name">AP (Zırh Delici)</strong>
+            <span class="ammo-effect ammo-effect--pos">Zırhlı/Kalkanlı +%5</span>
+            <span class="ammo-effect ammo-effect--neg">Zırhsız -%5</span>
+          </button>
+          <button type="button" class="ammo-card" data-ammo="hp">
+            <strong class="ammo-name">Hollow Point (HP)</strong>
+            <span class="ammo-effect ammo-effect--pos">Zırhsız +%10</span>
+            <span class="ammo-effect ammo-effect--neg">Zırhlı/Kalkanlı -%7</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 1v1 ONLINE ALTIN BAHİS PANELİ (ORTAYA ALTIN KOY) -->
       <div id="bet-panel" class="bet-panel" hidden>
         <div class="bet-panel-head">
@@ -440,6 +464,10 @@
         <button id="battle-settings-btn" class="hud-mini-btn" type="button" title="Duraklat & Ses Ayarları (ESC)">⚙️</button>
 
         <button id="battle-sound-btn" class="hud-mini-btn" type="button" title="Sesi Aç/Kapat">🔊</button>
+
+        <button id="surrender-battle-btn" class="btn-surrender" type="button" title="Maçtan Çık / Teslim Ol" hidden>
+          🏳️ Teslim Ol
+        </button>
 
         <button id="back-to-menu-btn" class="btn-return-menu" type="button">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
@@ -691,10 +719,10 @@
         <div class="shop-packs-grid shop-packs-grid--4">
           <article class="pack-card">
             <div class="pack-visual">
-              <img src="ui/standard_pack.png" alt="Standart Askeri Sandık">
+              <img src="ui/standard_pack.png" alt="Standart Kart Kasası">
             </div>
             <h3 class="pack-title">Standart Kart Kasası</h3>
-            <p class="pack-desc"><strong>1 CS Şeridi</strong> döner — içinden <strong>3 kahraman kartı</strong> çıkar!</p>
+            <p class="pack-desc">İçinden <strong>3 rastgele kahraman kartı</strong> çıkar. Ekibini hızla güçlendir!</p>
             <button type="button" class="btn-buy-pack" data-buy-pack="standard">
               <span>SATIN AL &amp; AÇ</span>
               <strong>🪙 200 Altın</strong>
@@ -702,12 +730,12 @@
           </article>
 
           <article class="pack-card pack-card--epic">
-            <span class="pack-ribbon">3 ŞERİT</span>
+            <span class="pack-ribbon">3 ÖDÜL</span>
             <div class="pack-visual">
-              <img src="ui/epic_pack.png" alt="Destansı Ekip Sandığı">
+              <img src="ui/epic_pack.png" alt="Destansı Kart Kasası">
             </div>
             <h3 class="pack-title">Destansı Kart Kasası</h3>
-            <p class="pack-desc"><strong>3 CS Şeridi</strong> aynı anda döner — toplam <strong>8 kahraman kartı</strong>!</p>
+            <p class="pack-desc">İçinden toplam <strong>8 rastgele kahraman kartı</strong> çıkar. Yüksek seviye yükseltmeler için ideal!</p>
             <button type="button" class="btn-buy-pack btn-buy-pack--epic" data-buy-pack="epic">
               <span>SATIN AL &amp; AÇ</span>
               <strong>🪙 500 Altın</strong>
@@ -720,7 +748,7 @@
               <img src="ui/standard_pack.png" alt="Standart Kostüm Kasası">
             </div>
             <h3 class="pack-title">Standart Kostüm Kasası</h3>
-            <p class="pack-desc"><strong>1 CS Şeridi</strong> döner — <strong>1 Komutan Kostümü</strong> çıkarır! (Aynısı çıkarsa Altın iadesi)</p>
+            <p class="pack-desc">İçinden <strong>1 Komutan Kostümü</strong> çıkarır! (Aynısı çıkarsa Altın iadesi)</p>
             <button type="button" class="btn-buy-pack" data-buy-pack="skin_standard">
               <span>SATIN AL &amp; AÇ</span>
               <strong>🪙 250 Altın</strong>
@@ -728,12 +756,12 @@
           </article>
 
           <article class="pack-card pack-card--skin-epic">
-            <span class="pack-ribbon pack-ribbon--legendary">3 ŞERİT • EFSANEVİ</span>
+            <span class="pack-ribbon pack-ribbon--legendary">3 ÖDÜL • EFSANEVİ</span>
             <div class="pack-visual">
               <img src="ui/epic_pack.png" alt="Destansı Kostüm Kasası">
             </div>
             <h3 class="pack-title">Destansı Kostüm Kasası</h3>
-            <p class="pack-desc"><strong>3 CS Şeridi</strong> döner — <strong>3 Kostüm</strong> yüksek Destansı &amp; Efsanevi şansıyla!</p>
+            <p class="pack-desc">İçinden <strong>3 Komutan Kostümü</strong> yüksek Destansı &amp; Efsanevi şansıyla çıkar!</p>
             <button type="button" class="btn-buy-pack btn-buy-pack--epic" data-buy-pack="skin_epic">
               <span>SATIN AL &amp; AÇ</span>
               <strong>🪙 650 Altın</strong>
@@ -745,7 +773,7 @@
   </div>
 
   <!-- =========================================================
-       CS:GO / CS2 TARZI DÖNEN ŞERİT KASA AÇILIM OVERLAY
+       KASA AÇILIM OVERLAY
        ========================================================= -->
   <div id="pack-opening-overlay" class="pack-opening-overlay" hidden>
     <div class="pack-flash-burst" id="pack-flash-burst" aria-hidden="true"></div>
@@ -755,7 +783,7 @@
       <h2 class="pack-reveal-title" id="pack-reveal-title">STANDART KOSTÜM KASASI</h2>
 
       <div id="roulette-lanes" class="roulette-lanes">
-        <!-- JS ile 1 veya 3 adet yatay CS rulet şeridi render edilecek -->
+        <!-- JS ile 1 veya 3 adet yatay şerit render edilecek -->
       </div>
 
       <div id="roulette-summary" class="roulette-summary" hidden>
@@ -906,7 +934,7 @@
       <div class="modal-body">
         <div class="profile-preview-card">
           <div class="framed-avatar framed-avatar--lg">
-            <img id="profile-preview-avatar" class="framed-avatar-img" src="heroes/bazrcan.png" alt="Avatar">
+            <img id="profile-preview-avatar" class="framed-avatar-img" src="ui/default_avatar.svg" alt="Avatar">
             <img id="profile-preview-frame" class="framed-avatar-frame" src="ui/frames/bronze.png" alt="Çerçeve">
           </div>
           <div class="profile-preview-meta">

@@ -316,6 +316,27 @@
   }
 
   const MAX_MORTARS = 3;
+  const MAX_HERO_MATCH_LEVEL = 20;
+
+  function getHeroMatchXpReq(lvl) {
+    return 100 + Math.max(0, lvl - 1) * 65;
+  }
+
+  function getHeroMatchLevelCost(lvl) {
+    return 180 + lvl * 95;
+  }
+
+  function getAmmoDamageMultiplier(z) {
+    const ammo = (game && game.ammoType) || 'fmj';
+    const isArmoredOrShielded =
+      z.id === 'armored' ||
+      z.id === 'shield' ||
+      (z.shieldHp || 0) > 0 ||
+      Boolean(z.def && z.def.hasShield);
+    if (ammo === 'ap') return isArmoredOrShielded ? 1.05 : 0.95;
+    if (ammo === 'hp') return isArmoredOrShielded ? 0.93 : 1.10;
+    return 1.03; // FMJ: tüm zombilere +%3 hasar
+  }
 
   function isHighGroundUnit(def) {
     if (!def) return false;
@@ -838,6 +859,9 @@
   function damageZombie(z, amount, options = {}) {
     if (!z || z.dead || amount <= 0) return;
     const src = options.sourceUnit || null;
+    // Maç öncesi seçilen Mermi Tipi (FMJ / AP / HP) hasar çarpanını oyuncu hasarına uygula
+    const ammoMult = z.side === 'player' ? getAmmoDamageMultiplier(z) : 1.0;
+    const finalAmount = amount * ammoMult;
 
     if (z.shieldHp > 0) {
       if (!options.armorPierce) {
@@ -850,11 +874,15 @@
         }
         return;
       }
-      const shieldDmg = amount * (1 + (options.shieldBonus || 0));
+      const shieldDmg = finalAmount * (1 + (options.shieldBonus || 0));
       const dealt = Math.min(z.shieldHp, shieldDmg);
       z.shieldHp = Math.max(0, z.shieldHp - shieldDmg);
       if (src) src.damageDealt = (src.damageDealt || 0) + dealt;
-      if (!options.silentHit) playSfx('zombie_hit');
+      if (!options.silentHit) {
+        z.hitFlashTimer = 0.10;
+        spawnHitSparks(z.u, z.v);
+        playSfx('zombie_hit');
+      }
       if (z.shieldHp <= 0) {
         spawnRingEffect(z.u, z.v, 0.048, '#38bdf8', 0.42);
         spawnFloatingText(z.u, z.v - 0.04, 'KALKAN KIRILDI!', '#38bdf8');
@@ -862,8 +890,8 @@
       return;
     }
 
-    const dealt = Math.min(z.hp, amount);
-    z.hp -= amount;
+    const dealt = Math.min(z.hp, finalAmount);
+    z.hp -= finalAmount;
     if (src) src.damageDealt = (src.damageDealt || 0) + dealt;
     if (!options.silentHit) {
       z.hitFlashTimer = 0.10; // 100ms net kırmızı hasar flashı!
@@ -955,6 +983,8 @@
       u,
       v,
       level: 1,
+      inMatchLevel: 1,
+      inMatchXp: 0,
       totalSpent: def.cost,
       priority: 'first',
       computed,
@@ -1079,6 +1109,54 @@
     }
   }
 
+  function grantHeroMatchXp(heroUnit, xpAmount) {
+    if (!heroUnit || !heroUnit.isHero || (heroUnit.inMatchLevel || 1) >= MAX_HERO_MATCH_LEVEL) return;
+    heroUnit.inMatchXp = (heroUnit.inMatchXp || 0) + xpAmount;
+    let leveledUp = false;
+    while ((heroUnit.inMatchLevel || 1) < MAX_HERO_MATCH_LEVEL) {
+      const req = getHeroMatchXpReq(heroUnit.inMatchLevel || 1);
+      if (heroUnit.inMatchXp >= req) {
+        heroUnit.inMatchXp -= req;
+        heroUnit.inMatchLevel = (heroUnit.inMatchLevel || 1) + 1;
+        leveledUp = true;
+      } else {
+        break;
+      }
+    }
+    if (leveledUp) {
+      spawnUpgradeFlash(heroUnit.u, heroUnit.v);
+      spawnFloatingText(heroUnit.u, heroUnit.v - 0.07, `LV.${heroUnit.inMatchLevel}!`, '#fbbf24');
+      playSfx('upgrade');
+      if (heroUnit.inMatchLevel % 5 === 0) {
+        notify(`⭐ ${heroUnit.def.name} LV.${heroUnit.inMatchLevel} oldu! Yeni kozmetik evrim açıldı!`);
+      }
+      if (game.inspectedUnit === heroUnit) renderInspectorPanel();
+    }
+  }
+
+  function buyHeroMatchLevel(heroUnit) {
+    if (!heroUnit || !heroUnit.isHero || heroUnit.side !== 'player') return;
+    const curLvl = heroUnit.inMatchLevel || 1;
+    if (curLvl >= MAX_HERO_MATCH_LEVEL) return;
+    const cost = getHeroMatchLevelCost(curLvl);
+    if (game.playerCash < cost) {
+      notify(`Seviye atlatmak için $${cost} gerekiyor!`, 'warn');
+      return;
+    }
+    game.playerCash -= cost;
+    heroUnit.totalSpent += cost;
+    heroUnit.inMatchLevel = curLvl + 1;
+    heroUnit.inMatchXp = 0;
+    spawnUpgradeFlash(heroUnit.u, heroUnit.v);
+    spawnFloatingText(heroUnit.u, heroUnit.v - 0.07, `LV.${heroUnit.inMatchLevel}!`, '#fbbf24');
+    playSfx('upgrade');
+    if (heroUnit.inMatchLevel % 5 === 0) {
+      notify(`⭐ ${heroUnit.def.name} LV.${heroUnit.inMatchLevel} oldu! Yeni kozmetik evrim açıldı!`);
+    }
+    renderInspectorPanel();
+    updateHud();
+  }
+
   function upgradeUnit(unit) {
     if (!unit || unit.isHero || unit.side !== 'player') return;
     const nextUp = (unit.def.upgrades || []).find((up) => up.level === unit.level + 1);
@@ -1157,30 +1235,55 @@
     }
 
     const imgPath = getUnitDisplayImage(u);
+    const heroMatchLvl = u.inMatchLevel || 1;
     const tierText = u.isHero
-      ? `KAHRAMAN • ${u.def.role}`
+      ? `KOMUTAN • MAÇ LV.${heroMatchLvl}/${MAX_HERO_MATCH_LEVEL}`
       : `Kademe ${u.level} / 3 • ${u.computed.tierName}`;
     const refund = Math.round(u.totalSpent * 0.7);
     const nextUp = u.isHero ? null : (u.def.upgrades || []).find((up) => up.level === u.level + 1);
     const effectiveCost = nextUp ? getEffectiveUpgradeCost(u, nextUp) : 0;
     const canAfford = nextUp ? game.playerCash >= effectiveCost : false;
 
-    const upgradeSectionHtml = u.isHero
-      ? `<div class="inspector-max-badge">ÖZEL KAHRAMAN (LV.${game.heroLevel})</div>`
-      : nextUp
-        ? `
+    let upgradeSectionHtml = '';
+    if (u.isHero) {
+      if (heroMatchLvl >= MAX_HERO_MATCH_LEVEL) {
+        upgradeSectionHtml = `<div class="inspector-max-badge">★ ELİT KOMUTAN (LV.${MAX_HERO_MATCH_LEVEL} MAKS) ★</div>`;
+      } else {
+        const reqXp = getHeroMatchXpReq(heroMatchLvl);
+        const xpPct = Math.min(100, Math.round(((u.inMatchXp || 0) / reqXp) * 100));
+        const lvlCost = getHeroMatchLevelCost(heroMatchLvl);
+        const canBuyLvl = game.playerCash >= lvlCost;
+        upgradeSectionHtml = `
           <div class="inspector-upgrade-box">
             <div class="inspector-upgrade-head">
-              <span class="inspector-upgrade-name">Lv${nextUp.level}: ${nextUp.name}</span>
-              <span class="zombie-cost-tag">$${effectiveCost}</span>
+              <span class="inspector-upgrade-name">Sonraki: LV.${heroMatchLvl + 1}</span>
+              <span class="zombie-cost-tag">${Math.floor(u.inMatchXp || 0)}/${reqXp} XP</span>
             </div>
-            <p class="inspector-upgrade-desc">${nextUp.description}</p>
-            <button type="button" class="btn-upgrade-tower" data-action="upgrade" ${canAfford ? '' : 'disabled'}>
-              YÜKSELT ($${effectiveCost})
+            <div class="hero-card-prog-track" style="margin:4px 0 8px">
+              <div class="hero-card-prog-fill" style="width:${xpPct}%"></div>
+            </div>
+            <button type="button" class="btn-upgrade-tower" data-action="hero-levelup" ${canBuyLvl ? '' : 'disabled'}>
+              ANINDA SEVİYE ATLAT ($${lvlCost})
             </button>
           </div>
-        `
-        : `<div class="inspector-max-badge">★ MAKSİMUM SEVİYE (LV 3) ★</div>`;
+        `;
+      }
+    } else if (nextUp) {
+      upgradeSectionHtml = `
+        <div class="inspector-upgrade-box">
+          <div class="inspector-upgrade-head">
+            <span class="inspector-upgrade-name">Lv${nextUp.level}: ${nextUp.name}</span>
+            <span class="zombie-cost-tag">$${effectiveCost}</span>
+          </div>
+          <p class="inspector-upgrade-desc">${nextUp.description}</p>
+          <button type="button" class="btn-upgrade-tower" data-action="upgrade" ${canAfford ? '' : 'disabled'}>
+            YÜKSELT ($${effectiveCost})
+          </button>
+        </div>
+      `;
+    } else {
+      upgradeSectionHtml = `<div class="inspector-max-badge">★ MAKSİMUM SEVİYE (LV 3) ★</div>`;
+    }
 
     hud.inspectorPanel.innerHTML = `
       <div class="inspector-header">
@@ -1461,8 +1564,9 @@
       notify('🚁 Helikopter Desteği cepheye girdi! 10 sn boyunca zombileri tarıyor!');
     }
 
-    // Kahraman seviyesine göre CD indirimi (-1 sn / seviye)
-    game.heroAbilityCd = Math.max(5, ab.cooldown - (game.heroLevel - 1));
+    // Kahraman seviyesine + Maç içi seviyesine (her 5 seviyede -1.5s) göre CD indirimi
+    const matchCdBonus = Math.floor((heroUnit.inMatchLevel || 1) / 5) * 1.5;
+    game.heroAbilityCd = Math.max(5, ab.cooldown - (game.heroLevel - 1) - matchCdBonus);
     game.targetingMode = null;
     if (canvas) canvas.style.cursor = 'default';
     closeAbilityChoicePopup();
@@ -1781,8 +1885,8 @@
 
   function fireHeroAttack(u, target, damageMult) {
     const ba = u.def.basicAttack;
-    // Kahraman seviye hasar bonusu (+%10 / seviye)
-    const levelMult = 1 + (game.heroLevel - 1) * 0.1;
+    // Kahraman kalıcı seviye (+%10/sv) + Maç içi seviye (Lv 1-20, +%8/sv) hasar bonusu
+    const levelMult = (1 + (game.heroLevel - 1) * 0.1) * (1 + ((u.inMatchLevel || 1) - 1) * 0.08);
     const dmg = ba.damage * damageMult * levelMult;
 
     // Squish & geri tepme animasyonu (ve yön çevirme)
@@ -1944,6 +2048,11 @@
     if (game.roundTimer >= ROUND_INTERVAL) {
       game.roundTimer -= ROUND_INTERVAL;
       game.round += 1;
+
+      // Maç içi Komutan otomatik XP kazanımı (her tur sonunda)
+      if (game.playerHeroUnit) {
+        grantHeroMatchXp(game.playerHeroUnit, 120 + game.round * 25);
+      }
 
       if (game.playerHeroUnit && game.playerHeroUnit.def.id === 'hero-is-adami-mencik') {
         // 1. Turda $50, sonraki her turda +$25 artan sabit pasif gelir (50, 75, 100, 125...)
@@ -2207,9 +2316,12 @@
         radarRange += 0.10;
       }
 
-      const effectiveRange = u.range * (1 + radarRange);
+      const heroMatchLvl = u.isHero ? (u.inMatchLevel || 1) : 1;
+      const heroRangeMult = u.isHero ? 1 + (heroMatchLvl - 1) * 0.018 : 1;
+      const heroSpeedMult = u.isHero ? 1 + (heroMatchLvl - 1) * 0.035 : 1;
+      const effectiveRange = u.range * (1 + radarRange) * heroRangeMult;
       const canSeeCamo = u.isHero || Boolean(u.computed && u.computed.camoDetect) || radarGrantsCamo;
-      let speedMult = u.tempSpeedMult * (1 + radarSpeed);
+      let speedMult = u.tempSpeedMult * (1 + radarSpeed) * heroSpeedMult;
 
       if (u.side === 'player') {
         speedMult *= 1 + game.globalBuffs.playerSpeedBonus;
@@ -2447,10 +2559,12 @@
     }
   }
 
-  function checkGameOver() {
+  function checkGameOver(reason = '') {
     if (game.over) return;
     if (game.playerHp <= 0 || game.botHp <= 0) {
       game.over = true;
+      const surBtn = document.getElementById('surrender-battle-btn');
+      if (surBtn) surBtn.hidden = true;
       const won = game.botHp <= 0;
       let rewardText = '';
       if (hudCallbacks && hudCallbacks.onMatchEnd) {
@@ -2462,10 +2576,13 @@
       }
       if (hud.resultOverlay) {
         hud.resultTitle.textContent = won ? 'ZAFER!' : 'YENİLGİ!';
-        hud.resultSummary.textContent =
-          (won
-            ? `Rakip üssü ${game.round}. turda yıkıldı! Toplam ${game.zombiesDefeated} zombi yok ettin. `
-            : `Üssün ${game.round}. turda düştü. Toplam ${game.zombiesDefeated} zombi yok ettin. `) + rewardText;
+        const summaryPrefix =
+          reason === 'opponent_forfeit'
+            ? '🏳️ Rakip maçtan ayrıldı veya bağlantısı koptu! Hükmen ZAFER kazandın! '
+            : won
+              ? `Rakip üssü ${game.round}. turda yıkıldı! Toplam ${game.zombiesDefeated} zombi yok ettin. `
+              : `Üssün ${game.round}. turda düştü. Toplam ${game.zombiesDefeated} zombi yok ettin. `;
+        hud.resultSummary.textContent = summaryPrefix + rewardText;
 
         // MAÇIN YILDIZI (MVP) hesapla
         const candidates = [
@@ -2713,6 +2830,135 @@
             ctx.fillStyle = '#facc15';
             ctx.fillText('⚡', sx, sy);
           }
+          ctx.restore();
+        }
+
+        // KOMUTAN MAÇ İÇİ SEVİYE ROZETİ (Lv. X) VE HER 5 SEVİYEDE KOZMETİK EVRİM (Lv 5 / 10 / 15 / 20)
+        if (u.isHero) {
+          const mLvl = u.inMatchLevel || 1;
+          const nowT = performance.now() * 0.004;
+          const face = u.facing || 1;
+          const isArmed =
+            u.def.id === 'hero-bazrcan' ||
+            u.def.id === 'hero-korucu-canikli' ||
+            u.def.id === 'hero-agir-komutan-durukan' ||
+            u.def.id === 'hero-komutan-sensel';
+          const isArhan = u.def.id === 'hero-arhan-hoca';
+
+          ctx.save();
+          // Lv 20: Dönen altın elit komutan aurası (tüm komutanlar)
+          if (mLvl >= 20) {
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.92)';
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([10, 6]);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - 2, h * 0.48, h * 0.22, 0, nowT, nowT + Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.shadowBlur = 0;
+          }
+
+          if (isArhan) {
+            // ARHAN HOCA KOZMETİK EVRİMİ
+            if (mLvl >= 5) {
+              // Lv 5: Ellere sarılı beyaz dövüş bandajı (bez sargı)
+              ctx.fillStyle = '#f8fafc';
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 1.5;
+              ctx.fillRect(cx + face * h * 0.16 - 5, cy - h * 0.44 - 4, 10, 7);
+              ctx.strokeRect(cx + face * h * 0.16 - 5, cy - h * 0.44 - 4, 10, 7);
+              ctx.fillRect(cx - face * h * 0.10 - 4, cy - h * 0.42 - 3, 9, 6);
+            }
+            if (mLvl >= 10) {
+              // Lv 10: Bileklerden çıkan hafif beyaz-turuncu enerji dumanı
+              const mistY = Math.sin(nowT * 2.2) * 4;
+              ctx.fillStyle = 'rgba(251, 146, 60, 0.45)';
+              ctx.beginPath();
+              ctx.arc(cx + face * h * 0.17, cy - h * 0.46 + mistY, 7, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+              ctx.beginPath();
+              ctx.arc(cx + face * h * 0.14, cy - h * 0.50 - mistY * 0.6, 5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (mLvl >= 15) {
+              // Lv 15: Parlayan alevli yumruk efekti
+              ctx.shadowColor = '#f97316';
+              ctx.shadowBlur = 16;
+              ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
+              ctx.beginPath();
+              ctx.arc(cx + face * h * 0.18, cy - h * 0.44, 9 + Math.sin(nowT * 4) * 2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+          } else if (isArmed) {
+            // SİLAHLI KOMUTANLAR (Bazrcan, Canikli, Durukan, Şensel)
+            if (mLvl >= 5) {
+              // Lv 5: Silah üstüne taktik dürbün / kırmızı nokta
+              ctx.fillStyle = '#ef4444';
+              ctx.shadowColor = '#ef4444';
+              ctx.shadowBlur = 8;
+              ctx.beginPath();
+              ctx.arc(cx + face * h * 0.22, cy - h * 0.57, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+            if (mLvl >= 10) {
+              // Lv 10: Namlu eklentisi / parlak şarjör detayı
+              ctx.fillStyle = '#fbbf24';
+              ctx.fillRect(cx + face * h * 0.28 - 4, cy - h * 0.51, 8, 3.5);
+            }
+            if (mLvl >= 15) {
+              // Lv 15: Hafif mavi/kırmızı taktik omuz parıltısı
+              ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.arc(cx - face * h * 0.08, cy - h * 0.58, 8, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          } else {
+            // DİĞER KOMUTANLAR (Mencik, Mırık, Samet, Çekmen, Dodi, Akif)
+            if (mLvl >= 5) {
+              // Lv 5: Gözlük/aksesuar parıltısı
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath();
+              ctx.arc(cx + face * h * 0.08, cy - h * 0.72, 3.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (mLvl >= 10) {
+              // Lv 10: Belirgin güç halkası
+              ctx.strokeStyle = u.def.accentColor || '#38bdf8';
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy - h * 0.08, h * 0.38, h * 0.17, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            if (mLvl >= 15) {
+              // Lv 15: Ayak altında dönen enerji çemberi
+              ctx.strokeStyle = 'rgba(168, 85, 247, 0.85)';
+              ctx.lineWidth = 2.4;
+              ctx.setLineDash([7, 5]);
+              ctx.beginPath();
+              ctx.ellipse(cx, cy, h * 0.43, h * 0.20, 0, -nowT, -nowT + Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+
+          // Küçük şık "Lv. X" rozeti
+          ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          const lvTxt = `Lv.${mLvl}`;
+          const badgeY = cy - h - 4;
+          ctx.fillStyle = 'rgba(9, 13, 11, 0.86)';
+          ctx.fillRect(cx - 18, badgeY - 11, 36, 14);
+          ctx.strokeStyle = mLvl >= 20 ? '#fbbf24' : mLvl >= 10 ? '#38bdf8' : '#22c55e';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(cx - 18, badgeY - 11, 36, 14);
+          ctx.fillStyle = mLvl >= 20 ? '#fde68a' : '#ffffff';
+          ctx.fillText(lvTxt, cx, badgeY);
           ctx.restore();
         }
 
@@ -3455,7 +3701,13 @@
     if (game.inspectedUnit && hud.inspectorPanel && !hud.inspectorPanel.hidden) {
       const dmgEl = hud.inspectorPanel.querySelector('#inspector-damage-val');
       if (dmgEl) dmgEl.textContent = Math.round(game.inspectedUnit.damageDealt || 0).toLocaleString('tr-TR');
-      if (!game.inspectedUnit.isHero) {
+      if (game.inspectedUnit.isHero) {
+        const heroLvlBtn = hud.inspectorPanel.querySelector('[data-action="hero-levelup"]');
+        if (heroLvlBtn) {
+          const cost = getHeroMatchLevelCost(game.inspectedUnit.inMatchLevel || 1);
+          heroLvlBtn.disabled = game.playerCash < cost;
+        }
+      } else {
         const upBtn = hud.inspectorPanel.querySelector('[data-action="upgrade"]');
         const nextUp = (game.inspectedUnit.def.upgrades || []).find((u) => u.level === game.inspectedUnit.level + 1);
         if (upBtn && nextUp) upBtn.disabled = game.playerCash < getEffectiveUpgradeCost(game.inspectedUnit, nextUp);
@@ -3774,6 +4026,8 @@
         selectUnitForInspection(null);
       } else if (action === 'upgrade') {
         upgradeUnit(game.inspectedUnit);
+      } else if (action === 'hero-levelup') {
+        buyHeroMatchLevel(game.inspectedUnit);
       } else if (action === 'sell') {
         sellUnit(game.inspectedUnit);
       }
@@ -3978,6 +4232,7 @@
       uidCounter: 0,
       isOnline,
       onlineMatch: options.onlineMatch || null,
+      ammoType: options.ammoType || 'fmj',
       selectedHero: options.hero || null,
       selectedHeroSkin: options.heroSkin || null,
       heroLevel: options.heroLevel || 1,
@@ -4048,10 +4303,19 @@
     }
     if (hud.oppTauntBubble) hud.oppTauntBubble.hidden = true;
 
+    const surBtn = document.getElementById('surrender-battle-btn');
+    if (surBtn) surBtn.hidden = false;
+
     if (isOnline && window.OnlineRoom) {
       syncOnlineMyState();
       window.OnlineRoom.startMatchSync({
         onOpponentEvent: handleOpponentEvent,
+        onOpponentForfeit: () => {
+          if (!game || game.over) return;
+          game.botHp = 0;
+          notify('🏳️ Rakip maçtan ayrıldı veya bağlantısı koptu! Hükmen ZAFER!');
+          checkGameOver('opponent_forfeit');
+        },
         onOpponentState: (st) => {
           if (!game || game.over) return;
           if (typeof st.hp === 'number') {
@@ -4143,6 +4407,7 @@
   window.BattleScene = {
     init,
     dispose,
-    setPaused
+    setPaused,
+    isMatchOngoing: () => Boolean(game && !game.over)
   };
 })();

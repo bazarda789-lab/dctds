@@ -230,7 +230,7 @@
     } catch {}
   }
 
-  function startMatchSync({ onOpponentEvent, onOpponentState }) {
+  function startMatchSync({ onOpponentEvent, onOpponentState, onOpponentForfeit }) {
     const db = getDb();
     if (!db || !currentCode || !currentRole) return;
     detachListeners();
@@ -238,16 +238,54 @@
     const opponentRole = currentRole === 'host' ? 'guest' : 'host';
     const myEventsRef = db.ref(`rooms/${currentCode}/events/${currentRole}`);
     const oppStateRef = db.ref(`rooms/${currentCode}/state/${opponentRole}`);
+    const myPresenceRef = db.ref(`rooms/${currentCode}/presence/${currentRole}`);
+    const oppPresenceRef = db.ref(`rooms/${currentCode}/presence/${opponentRole}`);
+
+    // Kendi varlığımızı 'online' yap ve sekme kapanır/bağlantı koparsa otomatik 'disconnected' yaz
+    try {
+      myPresenceRef.set('online');
+      myPresenceRef.onDisconnect().set('disconnected');
+    } catch {}
+
+    let forfeitTriggered = false;
+    const triggerForfeit = (reason) => {
+      if (forfeitTriggered) return;
+      forfeitTriggered = true;
+      if (onOpponentForfeit) onOpponentForfeit(reason);
+    };
 
     listen(myEventsRef, 'child_added', (snap) => {
       const ev = snap.val();
-      if (ev && onOpponentEvent) onOpponentEvent(ev);
+      if (!ev) return;
+      if (ev.type === 'forfeit') {
+        triggerForfeit('forfeit');
+        return;
+      }
+      if (onOpponentEvent) onOpponentEvent(ev);
     });
 
     listen(oppStateRef, 'value', (snap) => {
       const st = snap.val();
       if (st && onOpponentState) onOpponentState(st);
     });
+
+    listen(oppPresenceRef, 'value', (snap) => {
+      const val = snap.val();
+      if (val === 'disconnected' || val === 'forfeit') {
+        triggerForfeit(val);
+      }
+    });
+  }
+
+  function forfeitMatch() {
+    const db = getDb();
+    if (!db || !currentCode || !currentRole) return;
+    try {
+      const myPresenceRef = db.ref(`rooms/${currentCode}/presence/${currentRole}`);
+      myPresenceRef.onDisconnect().cancel();
+      myPresenceRef.set('forfeit');
+      sendEvent({ type: 'forfeit' });
+    } catch {}
   }
 
   function sendEvent(eventObj) {
@@ -300,6 +338,7 @@
     castMapVote,
     finalizeMapVote,
     startMatchSync,
+    forfeitMatch,
     sendEvent,
     syncMyState,
     leaveRoom,

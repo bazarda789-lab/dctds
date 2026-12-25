@@ -16,6 +16,7 @@
   const SKIN_RARITY_META = (window.TDData && window.TDData.skinRarityMeta) || {};
   const TOWERS = (window.TDData && window.TDData.towers) || [];
   const MAPS = (window.TDData && window.TDData.maps) || [];
+  const DEFAULT_AVATAR = 'ui/default_avatar.svg';
   const MAX_LOADOUT = 3;
   const STATE_KEY = 'deadline_td_menu_state_v1';
 
@@ -91,7 +92,7 @@
     const frameObj = getFrameById(account.profileFrame || 'bronze');
     return {
       title: account.profileTitle || '',
-      avatar: account.profileAvatar || (HEROES[0] ? HEROES[0].image : 'heroes/bazrcan.png'),
+      avatar: account.profileAvatar || DEFAULT_AVATAR,
       frame: frameObj.image
     };
   }
@@ -244,6 +245,8 @@
     betOppStatus: document.getElementById('bet-opp-status'),
     betOptionsGroup: document.getElementById('bet-options-group'),
     betConfirmBtn: document.getElementById('bet-confirm-btn'),
+    ammoGrid: document.getElementById('ammo-grid'),
+    surrenderBattleBtn: document.getElementById('surrender-battle-btn'),
     loadingScreen: document.getElementById('loading-screen'),
     battleScreen: document.getElementById('battle-screen'),
 
@@ -597,7 +600,7 @@
       }
     }
     if (dom.menuProfileAvatar) {
-      dom.menuProfileAvatar.src = encodeURI(account.profileAvatar || (HEROES[0] ? HEROES[0].image : 'heroes/bazrcan.png'));
+      dom.menuProfileAvatar.src = encodeURI(account.profileAvatar || DEFAULT_AVATAR);
     }
     if (dom.menuProfileFrame) {
       const f = getFrameById(account.profileFrame || 'bronze');
@@ -830,7 +833,7 @@
     const trophies = account.trophies || 0;
     const rank = window.GameAuth ? window.GameAuth.getRankInfo(trophies) : getFrameById('bronze');
     const curFrame = getFrameById(account.profileFrame || 'bronze');
-    const curAvatar = account.profileAvatar || (HEROES[0] ? HEROES[0].image : 'heroes/bazrcan.png');
+    const curAvatar = account.profileAvatar || DEFAULT_AVATAR;
 
     if (dom.profilePreviewAvatar) dom.profilePreviewAvatar.src = encodeURI(curAvatar);
     if (dom.profilePreviewFrame) dom.profilePreviewFrame.src = encodeURI(curFrame.image);
@@ -898,8 +901,7 @@
     // Profil Fotoğrafları (Varsayılan + Ustalık Lv.10 ile açılan Komutan PP'leri)
     if (dom.profileAvatarsGrid) {
       const defaultAvatars = [
-        { label: 'Varsayılan', img: 'heroes/bazrcan.png', unlocked: true },
-        { label: 'Asker', img: 'towers/piyade.png', unlocked: true }
+        { label: 'Varsayılan', img: DEFAULT_AVATAR, unlocked: true }
       ];
       const heroAvatars = HEROES.map((h) => {
         const mLvl = getHeroMasteryLevel(h.id);
@@ -1271,7 +1273,7 @@
     if (dom.trophyRoadModal) dom.trophyRoadModal.hidden = true;
     dom.packFlashBurst.classList.remove('pack-flash-burst--active');
     dom.rouletteSummary.hidden = true;
-    dom.rouletteEyebrow.textContent = laneCount === 3 ? '3 ŞERİTLİ DESTANSI KASA AÇILIYOR...' : 'KASA AÇILIYOR...';
+    dom.rouletteEyebrow.textContent = 'KASA AÇILIYOR...';
     dom.packRevealTitle.textContent = pack.name.toUpperCase();
     dom.packOpeningOverlay.hidden = false;
 
@@ -1505,6 +1507,14 @@
   let mapVoteIntervalId = null;
   let mapRouletteTimers = [];
   let votingContext = null;
+  let selectedAmmo = 'fmj'; // 'fmj' (varsayılan) | 'ap' | 'hp'
+
+  function renderAmmoSelector() {
+    if (!dom.ammoGrid) return;
+    dom.ammoGrid.querySelectorAll('[data-ammo]').forEach((btn) => {
+      btn.classList.toggle('ammo-card--active', btn.dataset.ammo === selectedAmmo);
+    });
+  }
 
   function clearMapVotingTimers() {
     if (mapVoteIntervalId) {
@@ -1616,6 +1626,8 @@
     dom.loadingScreen.hidden = true;
     dom.mapSelectScreen.hidden = false;
     dom.mapTiebreakBanner.hidden = true;
+    selectedAmmo = 'fmj';
+    renderAmmoSelector();
 
     votingContext = {
       onlineMatch: onlineMatch || null,
@@ -1857,6 +1869,7 @@
             heroLevel: selectedHero ? getHeroLevel(selectedHero.id) : 1,
             towers: getSelectedTowers(),
             map: chosenMap,
+            ammoType: selectedAmmo,
             onlineMatch: activeOnlineMatch,
             onToast: showToast,
             onMatchEnd,
@@ -1887,13 +1900,27 @@
     closeModal(dom.onlineModal);
   }
 
-  function showMainMenu() {
+  function showMainMenu(isForfeit = false) {
     playAudio('ui_click');
     clearMapVotingTimers();
     votingContext = null;
     if (loadingRafId) {
       cancelAnimationFrame(loadingRafId);
       loadingRafId = null;
+    }
+    const isActiveOnline = Boolean(
+      activeOnlineMatch &&
+      window.BattleScene &&
+      typeof window.BattleScene.isMatchOngoing === 'function' &&
+      window.BattleScene.isMatchOngoing()
+    );
+    if (isActiveOnline) {
+      if (window.OnlineRoom) window.OnlineRoom.forfeitMatch();
+      onMatchEnd(false, { heroId: state.selectedHeroId, heroDamage: 0 });
+      showToast('🏳️ Maçtan ayrıldın — hükmen mağlup sayıldın!', 'warn');
+    } else if (isForfeit && window.BattleScene && typeof window.BattleScene.isMatchOngoing === 'function' && window.BattleScene.isMatchOngoing()) {
+      onMatchEnd(false, { heroId: state.selectedHeroId, heroDamage: 0 });
+      showToast('🏳️ Teslim oldun!', 'warn');
     }
     if (window.BattleScene) window.BattleScene.dispose();
     if (window.OnlineRoom) window.OnlineRoom.leaveRoom();
@@ -2028,7 +2055,22 @@
     }
 
     if (dom.mapSelectBackBtn) {
-      dom.mapSelectBackBtn.addEventListener('click', showMainMenu);
+      dom.mapSelectBackBtn.addEventListener('click', () => showMainMenu(false));
+    }
+
+    // Maç Öncesi Mermi Tipi Seçimi (FMJ / AP / HP)
+    if (dom.ammoGrid) {
+      dom.ammoGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ammo]');
+        if (!btn) return;
+        selectedAmmo = btn.dataset.ammo || 'fmj';
+        playAudio('ui_click');
+        renderAmmoSelector();
+      });
+    }
+
+    if (dom.surrenderBattleBtn) {
+      dom.surrenderBattleBtn.addEventListener('click', () => showMainMenu(true));
     }
 
     // 1v1 Altın Bahis Seçimi & Onayı
