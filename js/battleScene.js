@@ -1153,7 +1153,7 @@
       spawnFloatingText(heroUnit.u, heroUnit.v - 0.07, `LV.${heroUnit.inMatchLevel}!`, '#fbbf24');
       playSfx('upgrade');
       if (heroUnit.inMatchLevel % 5 === 0) {
-        notify(`⭐ ${heroUnit.def.name} LV.${heroUnit.inMatchLevel} oldu! Yeni kozmetik evrim açıldı!`);
+        notify(`⭐ ${heroUnit.def.name} LV.${heroUnit.inMatchLevel} oldu! Güçlendi!`);
       }
       if (game.inspectedUnit === heroUnit) renderInspectorPanel();
     }
@@ -1310,6 +1310,92 @@
       upgradeSectionHtml = `<div class="inspector-max-badge">★ MAKSİMUM SEVİYE (LV 3) ★</div>`;
     }
 
+    // Detaylı Canlı İstatistikler & Özellikler (Hasar, Saldırı Hızı, Menzil, Özel Yetenekler)
+    let statDmgText = 'Yok';
+    let statSpdText = 'Yok';
+    let statRangeText = `${(u.range / 0.021).toFixed(1)}`;
+    const traitBadges = [];
+
+    if (u.isHero) {
+      const ba = u.def.basicAttack || {};
+      const heroLvlMult = (1 + (game.heroLevel - 1) * 0.1) * (1 + (heroMatchLvl - 1) * 0.08);
+      if (ba.damage) {
+        const effDmg = Math.round(ba.damage * heroLvlMult);
+        statDmgText = ba.projectiles ? `${ba.projectiles}×${effDmg}` : String(effDmg);
+      }
+      if (ba.attackSpeed) {
+        const heroSpdMult = 1 + (heroMatchLvl - 1) * 0.035;
+        statSpdText = `${(ba.attackSpeed / heroSpdMult).toFixed(2)} sn`;
+      }
+      const heroRangeMult = 1 + (heroMatchLvl - 1) * 0.018;
+      statRangeText = `${((u.range * heroRangeMult) / 0.021).toFixed(1)}`;
+      traitBadges.push('👁️ Kamuflaj Görür');
+      if (ba.armorPierce) traitBadges.push('🛡️ Zırh/Kalkan Delici');
+      if (ba.slowPercent) traitBadges.push(`❄️ %${ba.slowPercent} Yavaşlatma`);
+      if (ba.poisonDuration) traitBadges.push(`☠️ Zehir (${ba.poisonDuration}s)`);
+      if (u.def.ability) {
+        const abKind = u.def.ability.kind === 'passive' ? 'Pasif' : 'Aktif';
+        traitBadges.push(`⚡ ${abKind}: ${u.def.ability.name}`);
+      }
+      if (u.def.chemistry) traitBadges.push(`🧬 Kimya: ${u.def.chemistry.title}`);
+    } else if (u.computed) {
+      const c = u.computed;
+      if (c.isFlamethrower) {
+        statDmgText = '1/sn + %5 Yanma';
+        statSpdText = 'Kesintisiz';
+        traitBadges.push('🔥 %5/sn Yanma (Boss %2)');
+        traitBadges.push('🛡️ Kalkan Eritir');
+      } else if (c.buffAura && !c.damage) {
+        statDmgText = 'Destek';
+        statSpdText = 'Pasif Aura';
+        if (c.buffAura.attackSpeedBonus) traitBadges.push(`⚡ +%${Math.round(c.buffAura.attackSpeedBonus * 100)} Hız`);
+        if (c.buffAura.rangeBonus) traitBadges.push(`🎯 +%${Math.round(c.buffAura.rangeBonus * 100)} Menzil`);
+        if (c.buffAura.damageBonus) traitBadges.push(`💥 +%${Math.round(c.buffAura.damageBonus * 100)} Hasar`);
+        if (c.buffAura.roundCashBonus) traitBadges.push(`💵 +$${c.buffAura.roundCashBonus}/Tur`);
+      } else {
+        statDmgText =
+          c.burstCount > 1
+            ? `${c.burstCount}×${Math.round(c.damage)}`
+            : c.salvo > 1
+              ? `${c.salvo}×${Math.round(c.damage)}`
+              : String(Math.round(c.damage));
+        statSpdText = c.attackSpeed > 0 ? `${c.attackSpeed.toFixed(2)} sn` : 'Yok';
+      }
+      if (c.camoDetect || (c.buffAura && c.buffAura.grantsCamo)) traitBadges.push('👁️ Kamuflaj Görür');
+      if (c.armorPierce) traitBadges.push('🛡️ Zırh/Kalkan Delici');
+      if (c.aoeRadius > 0) traitBadges.push('💥 Alan Hasarı');
+      if (c.pierce > 1) traitBadges.push(`🎯 ${c.pierce}× Delme`);
+      if (c.burstCount > 1) traitBadges.push(`🔫 ${c.burstCount}'lü Burst`);
+      if (c.salvo > 1) traitBadges.push(`🚀 ${c.salvo}'lü Salvo`);
+      if (c.burnDuration > 0) traitBadges.push(`🔥 Yanma (${c.burnDps}/sn)`);
+      if (c.knockback > 0) traitBadges.push('💨 Geri İtme');
+      if (c.stunDuration > 0) traitBadges.push(`⚡ Sersemletme (${c.stunDuration}s)`);
+      if (c.armoredBonus > 0) traitBadges.push(`🛡️ Zırhlıya +%${Math.round(c.armoredBonus * 100)}`);
+      if (c.bossBonus > 0) traitBadges.push(`☠️ Boss'a +%${Math.round(c.bossBonus * 100)}`);
+    }
+
+    const statsBlockHtml = `
+      <div class="inspector-stats-grid">
+        <div class="inspector-stat-cell">
+          <span>HASAR</span>
+          <strong>${statDmgText}</strong>
+        </div>
+        <div class="inspector-stat-cell">
+          <span>ATIŞ HIZI</span>
+          <strong>${statSpdText}</strong>
+        </div>
+        <div class="inspector-stat-cell">
+          <span>MENZİL</span>
+          <strong>${statRangeText}</strong>
+        </div>
+      </div>
+      ${
+        traitBadges.length
+          ? `<div class="inspector-traits-list">${traitBadges.map((t) => `<span class="inspector-trait-chip">${t}</span>`).join('')}</div>`
+          : ''
+      }
+    `;
+
     hud.inspectorPanel.innerHTML = `
       <div class="inspector-header">
         <img class="inspector-thumb" src="${encodeURI(imgPath)}" alt="${u.def.name}">
@@ -1324,6 +1410,8 @@
         <span>💥 Toplam Hasar</span>
         <strong id="inspector-damage-val">${Math.round(u.damageDealt || 0).toLocaleString('tr-TR')}</strong>
       </div>
+
+      ${statsBlockHtml}
 
       <div>
         <span class="inspector-section-label">HEDEF ÖNCELİĞİ</span>
@@ -2864,121 +2952,10 @@
           ctx.restore();
         }
 
-        // KOMUTAN MAÇ İÇİ SEVİYE ROZETİ (Lv. X) VE HER 5 SEVİYEDE KOZMETİK EVRİM (Lv 5 / 10 / 15 / 20)
+        // KOMUTAN MAÇ İÇİ SEVİYE ROZETİ (Lv. X) — Karakter görünümü değişmez
         if (u.isHero) {
           const mLvl = u.inMatchLevel || 1;
-          const nowT = performance.now() * 0.004;
-          const face = u.facing || 1;
-          const isArmed =
-            u.def.id === 'hero-bazrcan' ||
-            u.def.id === 'hero-korucu-canikli' ||
-            u.def.id === 'hero-agir-komutan-durukan' ||
-            u.def.id === 'hero-komutan-sensel';
-          const isArhan = u.def.id === 'hero-arhan-hoca';
-
           ctx.save();
-          // Lv 20: Dönen altın elit komutan aurası (tüm komutanlar)
-          if (mLvl >= 20) {
-            ctx.strokeStyle = 'rgba(251, 191, 36, 0.92)';
-            ctx.shadowColor = '#f59e0b';
-            ctx.shadowBlur = 16;
-            ctx.lineWidth = 3;
-            ctx.setLineDash([10, 6]);
-            ctx.beginPath();
-            ctx.ellipse(cx, cy - 2, h * 0.48, h * 0.22, 0, nowT, nowT + Math.PI * 2);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.shadowBlur = 0;
-          }
-
-          if (isArhan) {
-            // ARHAN HOCA KOZMETİK EVRİMİ
-            if (mLvl >= 5) {
-              // Lv 5: Ellere sarılı beyaz dövüş bandajı (bez sargı)
-              ctx.fillStyle = '#f8fafc';
-              ctx.strokeStyle = '#cbd5e1';
-              ctx.lineWidth = 1.5;
-              ctx.fillRect(cx + face * h * 0.16 - 5, cy - h * 0.44 - 4, 10, 7);
-              ctx.strokeRect(cx + face * h * 0.16 - 5, cy - h * 0.44 - 4, 10, 7);
-              ctx.fillRect(cx - face * h * 0.10 - 4, cy - h * 0.42 - 3, 9, 6);
-            }
-            if (mLvl >= 10) {
-              // Lv 10: Bileklerden çıkan hafif beyaz-turuncu enerji dumanı
-              const mistY = Math.sin(nowT * 2.2) * 4;
-              ctx.fillStyle = 'rgba(251, 146, 60, 0.45)';
-              ctx.beginPath();
-              ctx.arc(cx + face * h * 0.17, cy - h * 0.46 + mistY, 7, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-              ctx.beginPath();
-              ctx.arc(cx + face * h * 0.14, cy - h * 0.50 - mistY * 0.6, 5, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            if (mLvl >= 15) {
-              // Lv 15: Parlayan alevli yumruk efekti
-              ctx.shadowColor = '#f97316';
-              ctx.shadowBlur = 16;
-              ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
-              ctx.beginPath();
-              ctx.arc(cx + face * h * 0.18, cy - h * 0.44, 9 + Math.sin(nowT * 4) * 2, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.shadowBlur = 0;
-            }
-          } else if (isArmed) {
-            // SİLAHLI KOMUTANLAR (Bazrcan, Canikli, Durukan, Şensel)
-            if (mLvl >= 5) {
-              // Lv 5: Silah üstüne taktik dürbün / kırmızı nokta
-              ctx.fillStyle = '#ef4444';
-              ctx.shadowColor = '#ef4444';
-              ctx.shadowBlur = 8;
-              ctx.beginPath();
-              ctx.arc(cx + face * h * 0.22, cy - h * 0.57, 3.2, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.shadowBlur = 0;
-            }
-            if (mLvl >= 10) {
-              // Lv 10: Namlu eklentisi / parlak şarjör detayı
-              ctx.fillStyle = '#fbbf24';
-              ctx.fillRect(cx + face * h * 0.28 - 4, cy - h * 0.51, 8, 3.5);
-            }
-            if (mLvl >= 15) {
-              // Lv 15: Hafif mavi/kırmızı taktik omuz parıltısı
-              ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.arc(cx - face * h * 0.08, cy - h * 0.58, 8, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-          } else {
-            // DİĞER KOMUTANLAR (Mencik, Mırık, Samet, Çekmen, Dodi, Akif)
-            if (mLvl >= 5) {
-              // Lv 5: Gözlük/aksesuar parıltısı
-              ctx.fillStyle = '#fef08a';
-              ctx.beginPath();
-              ctx.arc(cx + face * h * 0.08, cy - h * 0.72, 3.5, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            if (mLvl >= 10) {
-              // Lv 10: Belirgin güç halkası
-              ctx.strokeStyle = u.def.accentColor || '#38bdf8';
-              ctx.lineWidth = 2.2;
-              ctx.beginPath();
-              ctx.ellipse(cx, cy - h * 0.08, h * 0.38, h * 0.17, 0, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-            if (mLvl >= 15) {
-              // Lv 15: Ayak altında dönen enerji çemberi
-              ctx.strokeStyle = 'rgba(168, 85, 247, 0.85)';
-              ctx.lineWidth = 2.4;
-              ctx.setLineDash([7, 5]);
-              ctx.beginPath();
-              ctx.ellipse(cx, cy, h * 0.43, h * 0.20, 0, -nowT, -nowT + Math.PI * 2);
-              ctx.stroke();
-              ctx.setLineDash([]);
-            }
-          }
-
-          // Küçük şık "Lv. X" rozeti
           ctx.font = 'bold 11px "Chakra Petch", sans-serif';
           ctx.textAlign = 'center';
           const lvTxt = `Lv.${mLvl}`;

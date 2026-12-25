@@ -5473,3 +5473,56 @@ button {
   font-size: 0.7rem;
   color: #64748b;
 }
+
+
+/* =========================================================
+   SAĞ ÜST KULE / KOMUTAN DETAYLI İSTATİSTİK & ÖZELLİK PANELİ
+   ========================================================= */
+.inspector-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.inspector-stat-cell {
+  padding: 6px 6px;
+  border-radius: 7px;
+  background: rgba(11, 17, 14, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.inspector-stat-cell span {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+
+.inspector-stat-cell strong {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.78rem;
+  color: #f8fafc;
+}
+
+.inspector-traits-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.inspector-trait-chip {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+}

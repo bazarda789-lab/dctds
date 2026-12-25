@@ -16,7 +16,7 @@ window.TDData.towers = [
     image: 'towers/piyade.png',
     description: 'Seri burst ateş eder (Lv1: 3\'lü, Lv2: 4\'lü + Kamuflaj, Lv3: 8\'li Ağır Minigun).',
     combat: {
-      damage: 9,
+      damage: 6,
       attackSpeed: 1.05,
       burstCount: 3,
       burstInterval: 0.08,
@@ -33,9 +33,9 @@ window.TDData.towers = [
         name: 'Lazer Nişangah',
         cost: 350,
         image: 'towers/piyade_2.png',
-        description: '4\'lü burst, +4 hasar, +%25 hız, +%15 menzil ve Kamuflajlı zombileri görme!',
+        description: '4\'lü burst, +3 hasar, +%25 hız, +%15 menzil ve Kamuflajlı zombileri görme!',
         mods: {
-          damageAdd: 4,
+          damageAdd: 3,
           burstCount: 4,
           speedMult: 1.25,
           rangeMult: 1.15,
@@ -69,7 +69,7 @@ window.TDData.towers = [
     image: 'towers/pompalı.png',
     description: 'Geniş saçma konisiyle yakın mesafeden gelen hızlı zombi sürülerini anında durdurur.',
     combat: {
-      damage: 24,
+      damage: 16,
       attackSpeed: 1.05,
       range: 4.8,
       sfx: 'shoot_pompali',
@@ -87,7 +87,7 @@ window.TDData.towers = [
         image: 'towers/pompalı_2.png',
         description: '7 saçma ile geniş yayılım hasarı ve +%25 saldırı hızı.',
         mods: {
-          damageAdd: 14,
+          damageAdd: 9,
           pellets: 7,
           speedMult: 1.25,
           aoeAdd: 0.5
@@ -98,10 +98,10 @@ window.TDData.towers = [
         name: 'Ejderha Nefesi',
         cost: 1600,
         image: 'towers/pompalı_3.png',
-        description: '3 sn yanma hasarı (18/sn) ve isabet eden zombilere geri itme uygular!',
+        description: '3 sn yanma hasarı (12/sn) ve isabet eden zombilere geri itme uygular!',
         mods: {
-          damageAdd: 18,
-          burnDps: 18,
+          damageAdd: 12,
+          burnDps: 12,
           burnDuration: 3.0,
           knockback: 1.35,
           laserColor: '#f97316'
@@ -119,10 +119,10 @@ window.TDData.towers = [
     cost: 700,
     unlockCost: 0,
     image: 'towers/havan.png',
-    description: 'Bombeli patlayıcı mermileriyle geniş alan hasarı verir ve Kalkanlı zombilerin kalkanını kırar.',
+    description: '8 sn\'de bir bombeli ağır patlayıcı atar (Lv3: 7 sn), geniş alan hasarı verir ve Kalkan kırar.',
     combat: {
-      damage: 42,
-      attackSpeed: 2.0,
+      damage: 50,
+      attackSpeed: 8.0,
       range: 11.2,
       sfx: 'shoot_havan',
       laserColor: '#ef4444',
@@ -137,9 +137,10 @@ window.TDData.towers = [
         name: 'Çift Namlu',
         cost: 600,
         image: 'towers/havan_2.png',
-        description: 'Her atışta 2\'li patlayıcı salvo ve +%25 patlama alanı.',
+        description: 'Her atışta 2\'li patlayıcı salvo, 7.5 sn atış hızı ve +%25 patlama alanı.',
         mods: {
           salvo: 2,
+          speedMult: 1.0667,
           aoeMult: 1.25
         }
       },
@@ -148,11 +149,12 @@ window.TDData.towers = [
         name: 'MLRS Roketatar',
         cost: 2200,
         image: 'towers/havan_3.png',
-        description: '4\'lü roket salvosu ve patlama alanındaki zombilere 1 sn sersemletme!',
+        description: '4\'lü roket salvosu (7 sn atış hızı), +19 hasar ve 0.5 sn sersemletme!',
         mods: {
           salvo: 4,
-          damageAdd: 16,
-          stunDuration: 1.0
+          damageAdd: 19,
+          speedMult: 1.0714,
+          stunDuration: 0.5
         }
       }
     ],
@@ -233,7 +235,7 @@ window.TDData.towers = [
     image: 'towers/sniper.png',
     description: 'Çok uzun menzilden yüksek hasar verir. Lv2+ Kamuflaj görür ve Kalkan kırar; Lv3 kırmızı lazer!',
     combat: {
-      damage: 58,
+      damage: 38,
       attackSpeed: 1.85,
       range: 16.5,
       sfx: 'shoot_sniper',
@@ -249,9 +251,9 @@ window.TDData.towers = [
         name: 'Gece Görüşü',
         cost: 550,
         image: 'towers/sniper_2.png',
-        description: '+45 hasar, +%20 hız, Kamuflajlı zombileri görme ve Kalkan kırma!',
+        description: '+29 hasar, +%20 hız, Kamuflajlı zombileri görme ve Kalkan kırma!',
         mods: {
-          damageAdd: 45,
+          damageAdd: 29,
           speedMult: 1.2,
           rangeMult: 1.15,
           camoDetect: true,
@@ -263,9 +265,9 @@ window.TDData.towers = [
         name: 'Anti-Materyal Barrett',
         cost: 2100,
         image: 'towers/sniper_3.png',
-        description: 'Kırmızı lazer izli +120 hasar, 2 zombi delme ve Dev Boss\'a +%50 ekstra hasar!',
+        description: '+78 hasar, 2 zombi delme ve Dev Boss\'a +%50 ekstra hasar!',
         mods: {
-          damageAdd: 120,
+          damageAdd: 78,
           pierce: 2,
           bossBonus: 0.5,
           laserColor: '#ef4444'
@@ -330,7 +332,7 @@ window.TDData.towers = [
     image: 'towers/vss_lv1.png',
     description: 'Susturuculu VSS tüfeğiyle çok hızlı ateş eder; doğuştan Zırh Delici (Kalkan kırar) ve Kamuflaj Görür!',
     combat: {
-      damage: 9,
+      damage: 6,
       attackSpeed: 0.28,
       range: 8.4,
       sfx: 'shoot_vss',
@@ -345,9 +347,9 @@ window.TDData.towers = [
         name: 'Taktik Susturucu',
         cost: 750,
         image: 'towers/vss_lv2.png',
-        description: '+4 mermi hasarı, +%20 atış hızı ve +%15 menzil.',
+        description: '+3 mermi hasarı, +%20 atış hızı ve +%15 menzil.',
         mods: {
-          damageAdd: 4,
+          damageAdd: 3,
           speedMult: 1.2,
           rangeMult: 1.15
         }
@@ -357,9 +359,9 @@ window.TDData.towers = [
         name: 'Hayalet Operatör',
         cost: 1950,
         image: 'towers/vss_lv3.png',
-        description: '+7 hasar, +%35 hız ve Kalkanlı zombilerin kalkanına 2× ekstra hasar!',
+        description: '+5 hasar, +%35 hız ve Kalkanlı zombilerin kalkanına 2× ekstra hasar!',
         mods: {
-          damageAdd: 7,
+          damageAdd: 5,
           speedMult: 1.35,
           shieldBonus: 1.0
         }
