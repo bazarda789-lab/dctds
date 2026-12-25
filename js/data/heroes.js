@@ -137,9 +137,10 @@ window.TDData.heroes = [
       kind: 'passive',
       name: 'Katlanan Sermaye',
       cooldown: 0,
-      bonusPerRound: 200,
-      formula: 'turSayisi * 200',
-      description: 'Her tur sonunda (Tur Sayısı × 200) ekstra para kazandırır.'
+      baseBonus: 50,
+      stepPerRound: 25,
+      formula: '50 + (tur - 1) * 25',
+      description: 'Her tur sonunda sabit artan gelir sağlar: 1. Tur $50, sonraki her tur +$25 artar (50, 75, 100, 125...).'
     },
     stats: { damage: 52, speed: 66, utility: 99 }
   },

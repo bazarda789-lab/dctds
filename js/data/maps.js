@@ -97,26 +97,38 @@ window.TDData = window.TDData || {};
       id: 'military',
       name: 'Askeri Cephe',
       image: 'maps/mapsbattle_map.jpeg',
-      roadClearance: 0.044,
-      bounds: { minU: 0.025, maxU: 0.440, minV: 0.06, maxV: 0.94 },
+      roadClearance: 0.036,
+      bounds: { minU: 0.018, maxU: 0.452, minV: 0.045, maxV: 0.955 },
       leftWaypoints: MILITARY_LEFT,
       rightWaypoints: mirror(MILITARY_LEFT),
+      // Bina / sığınak çatı bölgeleri: SADECE Havan, Keskin Nişancı ve Korucu Canikli koyulabilir
+      highGroundZones: [
+        { minU: 0.430, maxU: 0.482, minV: 0.14, maxV: 0.34 },
+        { minU: 0.430, maxU: 0.482, minV: 0.62, maxV: 0.84 },
+        { minU: 0.015, maxU: 0.080, minV: 0.24, maxV: 0.38 }
+      ],
       botSpots: [
         { u: 0.72, v: 0.31 }, { u: 0.66, v: 0.51 }, { u: 0.72, v: 0.71 },
         { u: 0.79, v: 0.31 }, { u: 0.74, v: 0.51 }, { u: 0.79, v: 0.71 },
         { u: 0.82, v: 0.51 }, { u: 0.65, v: 0.31 }, { u: 0.65, v: 0.71 },
         { u: 0.73, v: 0.14 }, { u: 0.68, v: 0.88 }, { u: 0.78, v: 0.88 }
       ],
-      isTerrainValid: (r, g, b) => g > r + 8 && g > b + 22 && g > 75
+      isTerrainValid: (r, g, b) => g > r + 4 && g > b + 16 && g > 65
     },
     {
       id: 'snow',
       name: 'Karlı Kış Cephesi',
       image: 'maps/snow_map.jpeg',
-      roadClearance: 0.045,
-      bounds: { minU: 0.030, maxU: 0.435, minV: 0.07, maxV: 0.92 },
+      roadClearance: 0.037,
+      bounds: { minU: 0.020, maxU: 0.450, minV: 0.055, maxV: 0.94 },
       leftWaypoints: SNOW_LEFT,
       rightWaypoints: mirror(SNOW_LEFT),
+      // Kış karakolu bina/kule çatıları
+      highGroundZones: [
+        { minU: 0.430, maxU: 0.482, minV: 0.16, maxV: 0.36 },
+        { minU: 0.430, maxU: 0.482, minV: 0.60, maxV: 0.82 },
+        { minU: 0.018, maxU: 0.085, minV: 0.25, maxV: 0.39 }
+      ],
       botSpots: [
         { u: 0.73, v: 0.33 }, { u: 0.68, v: 0.51 }, { u: 0.73, v: 0.69 },
         { u: 0.80, v: 0.33 }, { u: 0.76, v: 0.51 }, { u: 0.80, v: 0.69 },
@@ -124,16 +136,23 @@ window.TDData = window.TDData || {};
         { u: 0.72, v: 0.15 }, { u: 0.69, v: 0.87 }, { u: 0.78, v: 0.87 }
       ],
       // Beyaz kar ve açık buz alanları (koyu gri asfalt yol & beton duvar elenir)
-      isTerrainValid: (r, g, b) => r > 175 && g > 190 && b > 200
+      isTerrainValid: (r, g, b) => r > 165 && g > 180 && b > 190
     },
     {
       id: 'city',
       name: 'Şehir Otoyolu',
       image: 'maps/city_map.jpg',
-      roadClearance: 0.036,
-      bounds: { minU: 0.055, maxU: 0.445, minV: 0.14, maxV: 0.85 },
+      roadClearance: 0.030,
+      bounds: { minU: 0.030, maxU: 0.455, minV: 0.09, maxV: 0.89 },
       leftWaypoints: CITY_LEFT,
       rightWaypoints: mirror(CITY_LEFT),
+      // Şehir haritasındaki gökdelen / bina çatıları (sol kenar ve üst/alt bloklar)
+      highGroundZones: [
+        { minU: 0.012, maxU: 0.095, minV: 0.10, maxV: 0.31 },
+        { minU: 0.012, maxU: 0.095, minV: 0.68, maxV: 0.88 },
+        { minU: 0.432, maxU: 0.485, minV: 0.15, maxV: 0.40 },
+        { minU: 0.432, maxU: 0.485, minV: 0.58, maxV: 0.83 }
+      ],
       botSpots: [
         { u: 0.70, v: 0.28 }, { u: 0.76, v: 0.40 }, { u: 0.70, v: 0.50 },
         { u: 0.76, v: 0.61 }, { u: 0.70, v: 0.72 }, { u: 0.86, v: 0.22 },
@@ -141,7 +160,7 @@ window.TDData = window.TDData || {};
         { u: 0.82, v: 0.40 }, { u: 0.82, v: 0.61 }, { u: 0.66, v: 0.28 }
       ],
       // Açık gri beton kaldırım/refüj (koyu otoyol asfaltı elenir)
-      isTerrainValid: (r, g, b) => r > 122 && g > 122 && b > 110
+      isTerrainValid: (r, g, b) => r > 112 && g > 112 && b > 100
     }
   ];
 })();

@@ -1006,7 +1006,7 @@
   const LOADING_TIPS = [
     "Bazrcan'ın yeteneği Dev Boss'u tek mermide indirir!",
     "Yiyen Samet'in Döner Dükkanı saniyede $50 kazandırır.",
-    "İş Adamı Mencik her tur sonunda (Tur Sayısı × 200) ekstra para kazandırır.",
+    "İş Adamı Mencik 1. turda $50, sonraki her turda +$25 artarak ekstra para kazandırır!",
     "Komutan Şensel kendi menzilindeki tüm askerlere +%15 hasar ve +%10 menzil verir!",
     "Ağır Komutan Durukan varken Piyadeler %15 daha ucuza yükseltilir.",
     "Arhan Hoca sahadayken Pompalı askerler zombileri geri iter ve +%20 vurur!",

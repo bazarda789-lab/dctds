@@ -308,27 +308,63 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
 
-  function isValidPlacement(u, v, side) {
-    const b = (activeMap && activeMap.bounds) || { minU: 0.025, maxU: 0.440, minV: 0.06, maxV: 0.94 };
-    if (side === 'player') {
-      if (u < b.minU || u > b.maxU || v < b.minV || v > b.maxV) return false;
+  const MAX_MORTARS = 3;
+
+  function isHighGroundUnit(def) {
+    if (!def) return false;
+    return def.id === 'tower-havan' || def.id === 'tower-keskin' || def.id === 'hero-korucu-canikli';
+  }
+
+  function getPlayerMortarCount() {
+    if (!game) return 0;
+    return game.units.reduce(
+      (acc, u) => (u.side === 'player' && !u.isHero && u.def.id === 'tower-havan' ? acc + 1 : acc),
+      0
+    );
+  }
+
+  function isOnHighGround(u, v, side) {
+    const zones = (activeMap && activeMap.highGroundZones) || [];
+    const checkU = side === 'player' ? u : 1 - u;
+    for (let i = 0; i < zones.length; i += 1) {
+      const z = zones[i];
+      if (checkU >= z.minU && checkU <= z.maxU && v >= z.minV && v <= z.maxV) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isValidPlacement(u, v, side, def = null) {
+    const onRoof = isOnHighGround(u, v, side);
+
+    // Bina tepeleri (yüksek alanlar): SADECE Havan Topu, Keskin Nişancı ve Korucu Canikli koyulabilir
+    if (onRoof) {
+      if (!isHighGroundUnit(def)) return false;
     } else {
-      if (u < 1 - b.maxU || u > 1 - b.minU || v < b.minV || v > b.maxV) return false;
+      const b = (activeMap && activeMap.bounds) || { minU: 0.018, maxU: 0.452, minV: 0.045, maxV: 0.955 };
+      if (side === 'player') {
+        if (u < b.minU || u > b.maxU || v < b.minV || v > b.maxV) return false;
+      } else {
+        if (u < 1 - b.maxU || u > 1 - b.minU || v < b.minV || v > b.maxV) return false;
+      }
     }
 
+    // Asfalt yolun tam üstüne hiçbir birim koyulamaz
     const pts = getActiveWaypoints(side);
-    const clearance = (activeMap && activeMap.roadClearance) || 0.044;
+    const clearance = (activeMap && activeMap.roadClearance) || 0.036;
     for (let i = 0; i < pts.length - 1; i += 1) {
       if (distToSegment(u, v, pts[i].u, pts[i].v, pts[i + 1].u, pts[i + 1].v) < clearance) {
         return false;
       }
     }
 
-    if (!isValidTerrainPixel(u, v)) return false;
+    if (!onRoof && !isValidTerrainPixel(u, v)) return false;
 
+    // Daha esnek birim çarpışma yarıçapı (0.042 -> 0.032)
     for (let i = 0; i < game.units.length; i += 1) {
       const other = game.units[i];
-      if (other.side === side && normDist(u, v, other.u, other.v) < 0.042) {
+      if (other.side === side && normDist(u, v, other.u, other.v) < 0.032) {
         return false;
       }
     }
@@ -426,7 +462,7 @@
   function getUnitMuzzleNorm(u) {
     if (!u) return { u: 0.5, v: 0.5 };
     const off = MUZZLE_OFFSETS[u.def.id] || { x: 0.28, y: -0.50 };
-    const baseH = u.isHero ? Math.max(62, viewH * 0.12) : Math.max(46, viewH * 0.088);
+    const baseH = u.isHero ? Math.max(72, viewH * 0.14) : Math.max(54, viewH * 0.104);
     const facing = u.facing || (u.side === 'player' ? 1 : -1);
     const px = u.u * viewW + off.x * baseH * facing;
     const py = u.v * viewH + off.y * baseH;
@@ -702,6 +738,11 @@
     const u = startPt.u + (Math.random() - 0.5) * 0.01;
     const v = startPt.v + (Math.random() - 0.5) * 0.012;
 
+    // Tur ilerledikçe zombi canı kademeli olarak güçlenir (+%4.5 / tur)
+    const roundScale = 1 + Math.max(0, (game.round || 1) - 1) * 0.045;
+    const scaledHp = Math.round(def.hp * roundScale);
+    const scaledShield = def.shieldHp ? Math.round(def.shieldHp * roundScale) : 0;
+
     const zombie = {
       uid: ++game.uidCounter,
       id: def.id,
@@ -711,10 +752,10 @@
       wpIndex: Math.max(1, startWpIdx + 1),
       u,
       v,
-      hp: def.hp,
-      maxHp: def.hp,
-      shieldHp: def.shieldHp || 0,
-      maxShieldHp: def.shieldHp || 0,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      shieldHp: scaledShield,
+      maxShieldHp: scaledShield,
       isCamo: Boolean(def.isCamo),
       walkPhase: Math.random() * Math.PI * 2,
       lastRicochetAt: 0,
@@ -794,7 +835,7 @@
     z.dead = true;
     playSfx('zombie_die');
 
-    const bounty = Math.max(10, Math.round(z.def.cost * 0.45));
+    const bounty = Math.max(6, Math.round(z.def.cost * 0.25));
     if (z.side === 'player') {
       game.playerCash += bounty;
       game.zombiesDefeated += 1;
@@ -1827,7 +1868,8 @@
       game.round += 1;
 
       if (game.playerHeroUnit && game.playerHeroUnit.def.id === 'hero-is-adami-mencik') {
-        const bonus = game.round * 200;
+        // 1. Turda $50, sonraki her turda +$25 artan sabit pasif gelir (50, 75, 100, 125...)
+        const bonus = 50 + (game.round - 1) * 25;
         game.playerCash += bonus;
         // Mencik aktif/tur sonu görsel efekti: büyüyen parlak briefcase.png + altın dolar partikülleri
         spawnHeroPopVfx(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.05, BRIEFCASE_PATH, 78, 0.8);
@@ -2466,9 +2508,9 @@
     game.summons.forEach((s) => drawList.push({ kind: 'summon', v: s.v, obj: s }));
     drawList.sort((a, b) => a.v - b.v);
 
-    const unitBaseH = Math.max(46, viewH * 0.088);
-    const heroBaseH = Math.max(62, viewH * 0.12);
-    const zombieBaseH = Math.max(40, viewH * 0.075);
+    const unitBaseH = Math.max(54, viewH * 0.104);
+    const heroBaseH = Math.max(72, viewH * 0.14);
+    const zombieBaseH = Math.max(42, viewH * 0.078);
 
     drawList.forEach((item) => {
       if (item.kind === 'unit') {
@@ -3061,19 +3103,58 @@
       }
     }
 
-    // 5. Yerleştirme Hayaleti (Yeşil / Kırmızı Menzil Dairesi + Önizleme Sprite)
+    // 5. Yerleştirme Hayaleti (Bina Tepesi Vurgusu + Menzil Dairesi + Ayak İzi Çemberi + Önizleme Sprite)
     if (game.selectedCard && pointerInside && !game.over) {
       const { isHero, def } = game.selectedCard;
-      const valid = isValidPlacement(pointerU, pointerV, 'player');
+
+      // Havan / Keskin Nişancı / Korucu Canikli seçiliyken yüksek çatı bölgelerini (rooftops) vurgula
+      if (isHighGroundUnit(def) && activeMap && Array.isArray(activeMap.highGroundZones)) {
+        ctx.save();
+        activeMap.highGroundZones.forEach((z) => {
+          const rx = z.minU * viewW;
+          const ry = z.minV * viewH;
+          const rw = (z.maxU - z.minU) * viewW;
+          const rh = (z.maxV - z.minV) * viewH;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(rx, ry, rw, rh);
+          ctx.setLineDash([]);
+        });
+        ctx.restore();
+      }
+
+      const valid = isValidPlacement(pointerU, pointerV, 'player', def);
       const range = getUnitRangeNorm(def, isHero);
+      const h = isHero ? heroBaseH : unitBaseH;
+      const px = pointerU * viewW;
+      const py = pointerV * viewH;
+
+      // Menzil dairesi
       drawRangeCircle(
         pointerU,
         pointerV,
         range,
-        valid ? 'rgba(34, 197, 94, 0.95)' : 'rgba(239, 68, 68, 0.95)',
-        valid ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.24)'
+        valid ? 'rgba(34, 197, 94, 0.88)' : 'rgba(239, 68, 68, 0.88)',
+        valid ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.18)'
       );
-      drawSprite(getImage(def.image), pointerU * viewW, pointerV * viewH, isHero ? heroBaseH : unitBaseH, 0.82);
+
+      // Net ayak izi çemberi (Footprint Circle — konulabilirse parlak yeşil, yasaksa kırmızı)
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(px, py, h * 0.36, h * 0.17, 0, 0, Math.PI * 2);
+      ctx.fillStyle = valid ? 'rgba(34, 197, 94, 0.36)' : 'rgba(239, 68, 68, 0.40)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = valid ? '#22c55e' : '#ef4444';
+      ctx.shadowColor = valid ? '#22c55e' : '#ef4444';
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.restore();
+
+      drawSprite(getImage(def.image), px, py, h, 0.84);
     }
 
     ctx.restore();
@@ -3097,8 +3178,11 @@
     }
 
     game.selectedTowers.forEach((t) => {
+      const mortarBadge =
+        t.id === 'tower-havan' ? `<span class="unit-dock-tag" id="mortar-dock-tag">0/${MAX_MORTARS}</span>` : '';
       cardsHtml.push(`
         <button type="button" class="unit-dock-card" data-dock-type="tower" data-dock-id="${t.id}">
+          ${mortarBadge}
           <img class="unit-dock-thumb" src="${encodeURI(t.image)}" alt="${t.name}">
           <span class="unit-dock-name">${t.name}</span>
           <span class="unit-dock-cost">$${t.cost}</span>
@@ -3109,18 +3193,20 @@
     hud.unitPanel.innerHTML = cardsHtml.join('');
 
     hud.zombieBar.innerHTML = ZOMBIES_DATA()
-      .map(
-        (z) => `
+      .map((z) => {
+        const isNeg = z.eco < 0;
+        const ecoLabel = z.eco > 0 ? `+${z.eco} Eco` : z.eco < 0 ? `${z.eco} ECO` : 'BOSS';
+        return `
         <button type="button" class="zombie-send-btn" data-send-zombie="${z.id}" title="${z.description}">
           <img class="zombie-send-thumb" src="${encodeURI(z.image)}" alt="${z.name}">
           <span class="zombie-send-name">${z.name}</span>
           <span class="zombie-send-meta">
             <span class="zombie-cost-tag">$${z.cost}</span>
-            <span class="zombie-eco-tag">${z.eco > 0 ? `+${z.eco} Eco` : 'BOSS'}</span>
+            <span class="zombie-eco-tag ${isNeg ? 'zombie-eco-tag--neg' : ''}">${ecoLabel}</span>
           </span>
         </button>
-      `
-      )
+      `;
+      })
       .join('');
   }
 
@@ -3176,11 +3262,14 @@
       const isSelected =
         game.selectedCard && game.selectedCard.isHero === isHero && game.selectedCard.def.id === id;
       const isPlacedHero = isHero && Boolean(game.playerHeroUnit);
+      const isMortar = !isHero && id === 'tower-havan';
+      const mortarCount = isMortar ? getPlayerMortarCount() : 0;
+      const isMortarMaxed = isMortar && mortarCount >= MAX_MORTARS;
       const canAfford = game.playerCash >= def.cost;
 
       btn.classList.toggle('unit-dock-card--selected', Boolean(isSelected));
-      btn.classList.toggle('unit-dock-card--placed', isPlacedHero);
-      btn.classList.toggle('unit-dock-card--poor', !isPlacedHero && !canAfford);
+      btn.classList.toggle('unit-dock-card--placed', isPlacedHero || isMortarMaxed);
+      btn.classList.toggle('unit-dock-card--poor', !isPlacedHero && !isMortarMaxed && !canAfford);
       btn.disabled = isPlacedHero;
 
       if (isHero) {
@@ -3188,6 +3277,12 @@
         if (tag) {
           tag.textContent = isPlacedHero ? 'SAHADA ✓' : 'KAHRAMAN';
           tag.classList.toggle('unit-dock-tag--placed', isPlacedHero);
+        }
+      } else if (isMortar) {
+        const mTag = btn.querySelector('#mortar-dock-tag');
+        if (mTag) {
+          mTag.textContent = isMortarMaxed ? `${MAX_MORTARS}/${MAX_MORTARS} (MAKS)` : `${mortarCount}/${MAX_MORTARS}`;
+          mTag.classList.toggle('unit-dock-tag--limit', isMortarMaxed);
         }
       }
     });
@@ -3201,9 +3296,17 @@
 
       const ecoTag = btn.querySelector('.zombie-eco-tag');
       if (ecoTag) {
-        if (lockedByRound) ecoTag.textContent = `🔒 Tur ${z.minRound}+`;
-        else if (cdLeft > 0) ecoTag.textContent = `⏱ ${Math.ceil(cdLeft)}s`;
-        else ecoTag.textContent = z.eco > 0 ? `+${z.eco} Eco` : 'BOSS';
+        const isNeg = z.eco < 0;
+        if (lockedByRound) {
+          ecoTag.textContent = `🔒 Tur ${z.minRound}+`;
+          ecoTag.classList.remove('zombie-eco-tag--neg');
+        } else if (cdLeft > 0) {
+          ecoTag.textContent = `⏱ ${Math.ceil(cdLeft)}s`;
+          ecoTag.classList.remove('zombie-eco-tag--neg');
+        } else {
+          ecoTag.textContent = z.eco > 0 ? `+${z.eco} Eco` : z.eco < 0 ? `${z.eco} ECO` : 'BOSS';
+          ecoTag.classList.toggle('zombie-eco-tag--neg', isNeg);
+        }
       }
     });
 
@@ -3289,6 +3392,10 @@
     const def = isHero ? game.selectedHero : game.selectedTowers.find((t) => t.id === id);
     if (!def) return;
     if (isHero && game.playerHeroUnit) return;
+    if (!isHero && def.id === 'tower-havan' && getPlayerMortarCount() >= MAX_MORTARS) {
+      notify(`Maksimum ${MAX_MORTARS} Havan Topu koyabilirsin!`, 'warn');
+      return;
+    }
     if (game.playerCash < def.cost) {
       notify(`Yetersiz para! ($${def.cost} gerekiyor)`, 'warn');
       return;
@@ -3302,7 +3409,8 @@
     game.selectedCard = { isHero, def };
     getImage(def.image);
     playSfx('ui_click');
-    setHint(`${def.name} ($${def.cost}): Sol cephede yeşil çimenliğe tıkla • İptal: Sağ Tık / ESC`);
+    const roofHint = isHighGroundUnit(def) ? ' veya mavi yüksek çatıya' : '';
+    setHint(`${def.name} ($${def.cost}): Sol cephede uygun alana${roofHint} tıkla • İptal: Sağ Tık / ESC`);
     updateHud();
   }
 
@@ -3406,8 +3514,13 @@
       // 3. Kule / Kahraman yerleştirme
       if (game.selectedCard) {
         const { isHero, def } = game.selectedCard;
-        if (!isValidPlacement(u, v, 'player')) {
-          notify('Buraya yerleştirilemez! Sadece sol cephedeki yeşil çimenliğe koyabilirsin.', 'warn');
+        if (!isHero && def.id === 'tower-havan' && getPlayerMortarCount() >= MAX_MORTARS) {
+          notify(`Maksimum ${MAX_MORTARS} Havan Topu koyabilirsin!`, 'warn');
+          cancelSelection();
+          return;
+        }
+        if (!isValidPlacement(u, v, 'player', def)) {
+          notify('Buraya yerleştirilemez! Yol üstüne veya yasak alana koyulamaz.', 'warn');
           return;
         }
         if (game.playerCash < def.cost) {
@@ -3530,7 +3643,7 @@
       if (game.zombieSendCds && (game.zombieSendCds[zDef.id] || 0) > 0) return;
 
       game.playerCash -= zDef.cost;
-      game.playerEco += zDef.eco;
+      game.playerEco = Math.max(100, game.playerEco + zDef.eco);
       if (zDef.sendCooldown) {
         game.zombieSendCds[zDef.id] = zDef.sendCooldown;
       }
@@ -3718,11 +3831,11 @@
       heroLevel: options.heroLevel || 1,
       selectedTowers: options.towers || [],
       playerHp: 150,
-      playerCash: 650,
-      playerEco: 250,
+      playerCash: 600,
+      playerEco: 200,
       botHp: 150,
-      botCash: 650,
-      botEco: 250,
+      botCash: 600,
+      botEco: 200,
       round: 1,
       roundTimer: 0,
       ecoTimer: 0,

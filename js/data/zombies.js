@@ -7,22 +7,22 @@ window.TDData.zombies = [
   {
     id: 'walker',
     name: 'Yürüyen Zombi',
-    hp: 42,
+    hp: 52,
     speed: 0.80,
     cost: 25,
-    eco: 2,
+    eco: 1.5,
     leakDamage: 1,
     image: 'zombies/walker.png',
     special: null,
-    description: 'Standart erken oyun zombisi. Ekonomini hızlıca büyütmek için ideal.'
+    description: 'Standart erken oyun zombisi. Ekonomini dengeli büyütmek için ideal.'
   },
   {
     id: 'sprinter',
     name: 'Koşucu Zombi',
-    hp: 35,
+    hp: 44,
     speed: 1.68,
     cost: 60,
-    eco: 3.5,
+    eco: 2.5,
     leakDamage: 2,
     image: 'zombies/sprinter.png',
     special: null,
@@ -31,10 +31,10 @@ window.TDData.zombies = [
   {
     id: 'armored',
     name: 'Zırhlı Asker',
-    hp: 224,
+    hp: 275,
     speed: 0.60,
     cost: 140,
-    eco: 6,
+    eco: 4.5,
     leakDamage: 5,
     image: 'zombies/armored.png',
     special: null,
@@ -43,10 +43,10 @@ window.TDData.zombies = [
   {
     id: 'camo',
     name: 'Kamuflajlı',
-    hp: 95,
+    hp: 120,
     speed: 1.02,
     cost: 170,
-    eco: 6.5,
+    eco: 5,
     leakDamage: 6,
     image: 'zombies/camo_zombie.png',
     isCamo: true,
@@ -56,10 +56,10 @@ window.TDData.zombies = [
   {
     id: 'toxic',
     name: 'Toksik Zombi',
-    hp: 154,
+    hp: 190,
     speed: 0.92,
     cost: 220,
-    eco: 8.5,
+    eco: 6,
     leakDamage: 8,
     image: 'zombies/toxic.png',
     special: {
@@ -75,10 +75,10 @@ window.TDData.zombies = [
   {
     id: 'medic',
     name: 'Doktor Zombi',
-    hp: 165,
+    hp: 205,
     speed: 0.82,
     cost: 240,
-    eco: 8,
+    eco: 6,
     leakDamage: 7,
     image: 'zombies/medic_zombie.png',
     special: {
@@ -94,24 +94,24 @@ window.TDData.zombies = [
   {
     id: 'shield',
     name: 'Kalkanlı',
-    hp: 130,
-    shieldHp: 180,
+    hp: 160,
+    shieldHp: 220,
     speed: 0.68,
     cost: 280,
-    eco: 9.5,
+    eco: 7,
     leakDamage: 10,
     image: 'zombies/shield_zombie.png',
     hasShield: true,
     special: null,
-    description: 'Kalkanı kırılana kadar normal mermiler seker! Havan, Sniper Lv2+ veya VSS kalkanı kırar.'
+    description: 'Kalkanı kırılana kadar normal mermiler seker! Havan, Sniper Lv2+, VSS veya Alev Makinesi kalkanı kırar.'
   },
   {
     id: 'bomber',
     name: 'Bomba Zombisi',
-    hp: 115,
+    hp: 145,
     speed: 1.48,
     cost: 320,
-    eco: 10,
+    eco: -10,
     leakDamage: 12,
     image: 'zombies/bomber_zombie.png',
     special: {
@@ -121,15 +121,15 @@ window.TDData.zombies = [
       stunDuration: 2.0,
       description: 'Öldüğünde patlar ve yakındaki askerleri 2 saniyeliğine sersemletir.'
     },
-    description: 'Hızlı koşar! Öldüğünde patlayarak çevresindeki askerleri 2 sn sersemletir.'
+    description: 'Hızlı baskın zombisi (-10 Eco)! Öldüğünde patlayarak çevresindeki askerleri 2 sn sersemletir.'
   },
   {
     id: 'boss',
     name: 'Dev Boss',
-    hp: 2100,
+    hp: 2600,
     speed: 0.40,
     cost: 1800,
-    eco: 0,
+    eco: -35,
     leakDamage: 50,
     minRound: 12,
     sendCooldown: 20,
@@ -141,15 +141,15 @@ window.TDData.zombies = [
       spawnCount: 2,
       description: 'Ölünce 2 adet Zırhlı Asker zombi çıkarır.'
     },
-    description: 'Tur 12+ açılır (20 sn bekleme). Devasa cana sahip oyun sonu tehdidi; ölünce 2 Zırhlı Asker çıkar.'
+    description: 'Tur 12+ açılır (20 sn bekleme, -35 Eco). Devasa cana sahip oyun sonu tehdidi.'
   },
   {
     id: 'mega_boss',
     name: 'DEV BOSS ZOMBİ',
-    hp: 6500,
+    hp: 8000,
     speed: 0.34,
     cost: 3200,
-    eco: 0,
+    eco: -50,
     leakDamage: 100,
     minRound: 15,
     sendCooldown: 25,
@@ -162,6 +162,6 @@ window.TDData.zombies = [
       spawnCount: 3,
       description: 'Ölünce 3 adet Zırhlı Asker zombi çıkarır.'
     },
-    description: 'Tur 15+ açılır (25 sn bekleme). Normal zombilerin 2 katı boyutunda, devasa canlı süper boss!'
+    description: 'Tur 15+ açılır (25 sn bekleme, -50 Eco). Normal zombilerin 2 katı boyutunda süper boss!'
   }
 ];
