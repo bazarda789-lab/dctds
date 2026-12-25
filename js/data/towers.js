@@ -1,0 +1,370 @@
+/**
+ * DCTDS — Asker Kuleleri (Towers) Veri Dosyası
+ * Nadirlik sistemi, 3 kademeli yükseltmeler, Piyade Burst, Kamuflaj/Kalkan kırma ve Özel Kuvvet Birimi (VSS).
+ */
+window.TDData = window.TDData || {};
+
+window.TDData.towers = [
+  {
+    id: 'tower-piyade',
+    name: 'Piyade',
+    category: 'Seri Burst Saldırı',
+    rarity: 'common',
+    rarityLabel: 'Sıradan',
+    cost: 250,
+    unlockCost: 0,
+    image: 'towers/piyade.png',
+    description: 'Seri burst ateş eder (Lv1: 3\'lü, Lv2: 4\'lü + Kamuflaj, Lv3: 8\'li Ağır Minigun).',
+    combat: {
+      damage: 9,
+      attackSpeed: 1.05,
+      burstCount: 3,
+      burstInterval: 0.08,
+      range: 6.2,
+      sfx: 'shoot_piyade',
+      laserColor: '#fde047',
+      aoeRadius: 0,
+      camoDetect: false,
+      armorPierce: false
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Lazer Nişangah',
+        cost: 350,
+        image: 'towers/piyade_2.png',
+        description: '4\'lü burst, +4 hasar, +%25 hız, +%15 menzil ve Kamuflajlı zombileri görme!',
+        mods: {
+          damageAdd: 4,
+          burstCount: 4,
+          speedMult: 1.25,
+          rangeMult: 1.15,
+          camoDetect: true
+        }
+      },
+      {
+        level: 3,
+        name: 'Ağır Minigun',
+        cost: 1400,
+        image: 'towers/piyade_3.png',
+        description: '8\'li dev burst, yüksek atış hızı ve zırhlılara (+%60) ekstra delici hasar!',
+        mods: {
+          burstCount: 8,
+          burstInterval: 0.055,
+          speedMult: 1.45,
+          armoredBonus: 0.6
+        }
+      }
+    ],
+    stats: { damage: 52, range: 60, fireRate: 82 }
+  },
+  {
+    id: 'tower-pompali',
+    name: 'Pompalı',
+    category: 'Yakın Mesafe',
+    rarity: 'common',
+    rarityLabel: 'Sıradan',
+    cost: 400,
+    unlockCost: 0,
+    image: 'towers/pompalı.png',
+    description: 'Geniş saçma konisiyle yakın mesafeden gelen hızlı zombi sürülerini anında durdurur.',
+    combat: {
+      damage: 24,
+      attackSpeed: 1.05,
+      range: 4.8,
+      sfx: 'shoot_pompali',
+      laserColor: '#fbbf24',
+      aoeRadius: 2.1,
+      pellets: 4,
+      camoDetect: false,
+      armorPierce: false
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Otomatik Susturuculu',
+        cost: 450,
+        image: 'towers/pompalı_2.png',
+        description: '7 saçma ile geniş yayılım hasarı ve +%25 saldırı hızı.',
+        mods: {
+          damageAdd: 14,
+          pellets: 7,
+          speedMult: 1.25,
+          aoeAdd: 0.5
+        }
+      },
+      {
+        level: 3,
+        name: 'Ejderha Nefesi',
+        cost: 1600,
+        image: 'towers/pompalı_3.png',
+        description: '3 sn yanma hasarı (18/sn) ve isabet eden zombilere geri itme uygular!',
+        mods: {
+          damageAdd: 18,
+          burnDps: 18,
+          burnDuration: 3.0,
+          knockback: 1.35,
+          laserColor: '#f97316'
+        }
+      }
+    ],
+    stats: { damage: 78, range: 38, fireRate: 54 }
+  },
+  {
+    id: 'tower-havan',
+    name: 'Havan Topu',
+    category: 'Ağır Patlayıcı • Kalkan Kırar',
+    rarity: 'rare',
+    rarityLabel: 'Nadir',
+    cost: 700,
+    unlockCost: 0,
+    image: 'towers/havan.png',
+    description: 'Bombeli patlayıcı mermileriyle geniş alan hasarı verir ve Kalkanlı zombilerin kalkanını kırar.',
+    combat: {
+      damage: 42,
+      attackSpeed: 2.0,
+      range: 11.2,
+      sfx: 'shoot_havan',
+      laserColor: '#ef4444',
+      aoeRadius: 2.8,
+      salvo: 1,
+      camoDetect: false,
+      armorPierce: true
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Çift Namlu',
+        cost: 600,
+        image: 'towers/havan_2.png',
+        description: 'Her atışta 2\'li patlayıcı salvo ve +%25 patlama alanı.',
+        mods: {
+          salvo: 2,
+          aoeMult: 1.25
+        }
+      },
+      {
+        level: 3,
+        name: 'MLRS Roketatar',
+        cost: 2200,
+        image: 'towers/havan_3.png',
+        description: '4\'lü roket salvosu ve patlama alanındaki zombilere 1 sn sersemletme!',
+        mods: {
+          salvo: 4,
+          damageAdd: 16,
+          stunDuration: 1.0
+        }
+      }
+    ],
+    stats: { damage: 90, range: 85, fireRate: 28 }
+  },
+  {
+    id: 'tower-radar',
+    name: 'Radar / Destek',
+    category: 'Taktik Destek • Kamuflaj Görüşü',
+    rarity: 'rare',
+    rarityLabel: 'Nadir',
+    cost: 600,
+    unlockCost: 0,
+    image: 'towers/radar.png',
+    description: 'Menzilindeki tüm dost askerlere Kamuflajlı zombileri görme, hız ve menzil bonusu verir.',
+    combat: {
+      damage: 0,
+      attackSpeed: 0,
+      range: 7.2,
+      sfx: 'ui_click',
+      laserColor: '#22c55e',
+      aoeRadius: 0,
+      camoDetect: true,
+      buffAura: {
+        attackSpeedBonus: 0.10,
+        rangeBonus: 0.10,
+        damageBonus: 0,
+        roundCashBonus: 0,
+        grantsCamo: true
+      }
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Uydu Bağlantısı',
+        cost: 500,
+        image: 'towers/radar_2.png',
+        description: 'Menzildeki dostlara Kamuflaj görüşü, +%20 hız ve +%15 menzil kazandırır.',
+        mods: {
+          rangeMult: 1.15,
+          buffAura: {
+            attackSpeedBonus: 0.20,
+            rangeBonus: 0.15,
+            damageBonus: 0,
+            roundCashBonus: 0,
+            grantsCamo: true
+          }
+        }
+      },
+      {
+        level: 3,
+        name: 'Komuta Aurası',
+        cost: 1800,
+        image: 'towers/radar_3.png',
+        description: 'Dostlara +%40 hız, +%25 hasar, Kamuflaj görüşü ve her tur +$150 ekstra para!',
+        mods: {
+          rangeMult: 1.15,
+          buffAura: {
+            attackSpeedBonus: 0.40,
+            rangeBonus: 0.20,
+            damageBonus: 0.25,
+            roundCashBonus: 150,
+            grantsCamo: true
+          }
+        }
+      }
+    ],
+    stats: { damage: 15, range: 80, fireRate: 65 }
+  },
+  {
+    id: 'tower-keskin',
+    name: 'Keskin Nişancı',
+    category: 'Uzun Menzil • Lv2+ Kamuflaj & Kalkan',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    cost: 550,
+    unlockCost: 0,
+    image: 'towers/sniper.png',
+    description: 'Çok uzun menzilden yüksek hasar verir. Lv2+ Kamuflaj görür ve Kalkan kırar; Lv3 kırmızı lazer!',
+    combat: {
+      damage: 58,
+      attackSpeed: 1.85,
+      range: 16.5,
+      sfx: 'shoot_sniper',
+      laserColor: '#fde047',
+      aoeRadius: 0,
+      pierce: 1,
+      camoDetect: false,
+      armorPierce: false
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Gece Görüşü',
+        cost: 550,
+        image: 'towers/sniper_2.png',
+        description: '+45 hasar, +%20 hız, Kamuflajlı zombileri görme ve Kalkan kırma!',
+        mods: {
+          damageAdd: 45,
+          speedMult: 1.2,
+          rangeMult: 1.15,
+          camoDetect: true,
+          armorPierce: true
+        }
+      },
+      {
+        level: 3,
+        name: 'Anti-Materyal Barrett',
+        cost: 2100,
+        image: 'towers/sniper_3.png',
+        description: 'Kırmızı lazer izli +120 hasar, 2 zombi delme ve Dev Boss\'a +%50 ekstra hasar!',
+        mods: {
+          damageAdd: 120,
+          pierce: 2,
+          bossBonus: 0.5,
+          laserColor: '#ef4444'
+        }
+      }
+    ],
+    stats: { damage: 95, range: 100, fireRate: 32 }
+  },
+  {
+    id: 'tower-alev',
+    name: 'Alev Makinesi',
+    category: 'Kesintisiz Alev & %5/sn Yanma',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    cost: 500,
+    unlockCost: 1000,
+    image: 'towers/flamethrower_lv1.png',
+    description: 'Kesintisiz alev konisi püskürtür: saniyede 1 direkt hasar + 2 sn süren Yanma (normal zombi %5/sn, Boss %2/sn maks can)!',
+    combat: {
+      damage: 1,
+      attackSpeed: 0.1,
+      range: 5.8,
+      sfx: 'shoot_flamethrower',
+      isFlamethrower: true,
+      coneHalfAngle: 0.36,
+      aoeRadius: 0
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Napalm Tankı',
+        cost: 650,
+        image: 'towers/flamethrower_lv2.png',
+        description: 'Alev menzili +%22 ve ateş konisi +%25 genişler.',
+        mods: {
+          rangeMult: 1.22,
+          coneHalfAngleAdd: 0.10
+        }
+      },
+      {
+        level: 3,
+        name: 'Cehennem Püskürtücü',
+        cost: 1750,
+        image: 'towers/flamethrower_lv3.png',
+        description: 'Devasa alev konisi (+%25 menzil, +%35 koni genişliği) ile geniş sürüleri yakar!',
+        mods: {
+          rangeMult: 1.25,
+          coneHalfAngleAdd: 0.14
+        }
+      }
+    ],
+    stats: { damage: 85, range: 52, fireRate: 100 }
+  },
+  {
+    id: 'tower-vss',
+    name: 'Özel Kuvvet (VSS)',
+    category: 'Zırh Delici & Kamuflaj Avcısı',
+    rarity: 'legendary',
+    rarityLabel: 'Efsanevi',
+    cost: 650,
+    unlockCost: 1500,
+    image: 'towers/vss_lv1.png',
+    description: 'Susturuculu VSS tüfeğiyle çok hızlı ateş eder; doğuştan Zırh Delici (Kalkan kırar) ve Kamuflaj Görür!',
+    combat: {
+      damage: 9,
+      attackSpeed: 0.28,
+      range: 8.4,
+      sfx: 'shoot_vss',
+      laserColor: '#fde047',
+      aoeRadius: 0,
+      camoDetect: true,
+      armorPierce: true
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Taktik Susturucu',
+        cost: 750,
+        image: 'towers/vss_lv2.png',
+        description: '+4 mermi hasarı, +%20 atış hızı ve +%15 menzil.',
+        mods: {
+          damageAdd: 4,
+          speedMult: 1.2,
+          rangeMult: 1.15
+        }
+      },
+      {
+        level: 3,
+        name: 'Hayalet Operatör',
+        cost: 1950,
+        image: 'towers/vss_lv3.png',
+        description: '+7 hasar, +%35 hız ve Kalkanlı zombilerin kalkanına 2× ekstra hasar!',
+        mods: {
+          damageAdd: 7,
+          speedMult: 1.35,
+          shieldBonus: 1.0
+        }
+      }
+    ],
+    stats: { damage: 72, range: 82, fireRate: 98 }
+  }
+];

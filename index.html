@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCTDS — 1v1 Zombi Savunma</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Arka Plan Taktik Katmanları -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <!-- =========================================================
+       EKRAN 0: ASKERİ GİRİŞ / KAYIT EKRANI (AUTH SCREEN)
+       ========================================================= -->
+  <div id="auth-screen" class="screen screen--auth">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-tag">TAKTİK 1v1 ZOMBİ SAVUNMA</span>
+        <h1 class="auth-title">DC<span class="brand-accent">TDS</span></h1>
+        <p class="auth-subtitle">Cepheye katılmak için komutan hesabına giriş yap veya yeni hesap oluştur.</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="auth-tab-login" class="auth-tab auth-tab--active" data-auth-mode="login" role="tab" aria-selected="true">
+          GİRİŞ YAP
+        </button>
+        <button type="button" id="auth-tab-register" class="auth-tab" data-auth-mode="register" role="tab" aria-selected="false">
+          KAYIT OL
+        </button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="off">
+        <div class="auth-field">
+          <label for="auth-username">Kullanıcı Adı</label>
+          <input id="auth-username" type="text" maxlength="18" placeholder="Örn: Komutan_01" required>
+        </div>
+
+        <div class="auth-field">
+          <label for="auth-password">Şifre</label>
+          <input id="auth-password" type="password" maxlength="32" placeholder="••••••••" required>
+        </div>
+
+        <p id="auth-error" class="auth-error" hidden></p>
+
+        <button id="auth-submit-btn" type="submit" class="btn-battle-primary auth-submit-btn">
+          <span class="btn-battle-kicker" id="auth-submit-kicker">TAM EKRAN BAŞLAT</span>
+          <span class="btn-battle-text auth-submit-label" id="auth-submit-label">GİRİŞ YAP</span>
+        </button>
+      </form>
+
+      <div class="auth-starter-note">
+        Yeni hesap başlangıcı: <strong>Seviye 1</strong> • <strong>0 Kupa</strong> • <strong>500 Altın</strong> • Tüm Kahramanlar <strong>Lv.1</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       EKRAN 1: ANA MENÜ (MAIN MENU)
+       ========================================================= -->
+  <div id="main-menu-screen" class="screen" hidden>
+    <!-- Üst Bar -->
+    <header class="top-bar">
+      <div class="player-profile">
+        <div class="player-badge" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <polygon points="18,2 33,10 33,26 18,34 3,26 3,10" fill="#1b261e" stroke="#f59e0b" stroke-width="2"/>
+            <polygon points="18,9 21,15 27,15 22,19 24,25 18,21 12,25 14,19 9,15 15,15" fill="#f59e0b"/>
+          </svg>
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="menu-player-name">KOMUTAN</span>
+            <span class="player-level" id="menu-player-level">SV. 1</span>
+          </div>
+          <div class="player-stats-row">
+            <span class="rank-pill" id="menu-player-rank">★ Er</span>
+            <span class="trophy-pill" title="Kupa Puanı">
+              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+                <path d="M5 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 11 14.9V17h3v2H6v-2h3v-2.1A5 5 0 0 1 6.3 12H6a4 4 0 0 1-4-4V5h3V3zm-1 4v1a2 2 0 0 0 2 2h.1A5 5 0 0 1 6 9V7H4zm12 0h-2v2a5 5 0 0 1-.1 1H14a2 2 0 0 0 2-2V7z"/>
+              </svg>
+              <strong id="menu-trophy-value">0</strong>
+            </span>
+            <button id="open-trophy-road-btn" class="trophy-road-trigger" type="button" title="Kupa Yolu Ödüllerini Gör">
+              <span class="trophy-road-dot" id="trophy-road-notify-dot" hidden></span>
+              🏆 KUPA YOLU
+            </button>
+            <span class="gold-pill" title="Hesap Altını">
+              <span>🪙</span>
+              <strong id="menu-gold-value">500</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-brand">
+        <span class="brand-tag">TAKTİK 1v1 SAVUNMA</span>
+        <h1 class="brand-title">DC<span class="brand-accent">TDS</span></h1>
+      </div>
+
+      <div class="top-actions">
+        <button id="sound-toggle-btn" class="tactical-icon-btn" type="button" aria-pressed="true" title="Ses Efektlerini Aç/Kapat">
+          <span class="sound-icon" id="sound-icon" aria-hidden="true"></span>
+          <span class="sound-label" id="sound-label">SES: AÇIK</span>
+        </button>
+        <button id="logout-btn" class="tactical-icon-btn tactical-icon-btn--logout" type="button" title="Hesaptan Çıkış Yap">
+          <span>ÇIKIŞ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Orta Alan: Kahraman Vitrini + Savaş Kontrol Paneli -->
+    <main class="menu-stage">
+      <!-- Sol: Seçili Kahraman Vitrin Kartı -->
+      <section class="hero-showcase" id="hero-showcase" aria-label="Seçili Kahraman Vitrini">
+        <div class="showcase-header">
+          <div class="showcase-tags">
+            <span class="codename-badge" id="showcase-codename">ALPHA-01</span>
+            <span class="role-badge" id="showcase-role">Baş Komutan • Taktik Lider &amp; Buff</span>
+          </div>
+          <button type="button" class="mini-action-btn" id="quick-change-hero-btn">
+            Değiştir
+          </button>
+        </div>
+
+        <div class="showcase-body">
+          <div class="hero-avatar-frame" id="showcase-hero-avatar">
+            <!-- JS ile doldurulacak -->
+          </div>
+
+          <div class="hero-info">
+            <span class="showcase-eyebrow">AKTİF KAHRAMAN</span>
+            <h2 class="hero-name" id="showcase-hero-name">Komutan Şensel</h2>
+            <p class="hero-bio" id="showcase-hero-bio"></p>
+
+            <div class="ability-box">
+              <div class="ability-title-row">
+                <span class="ability-chip" id="showcase-ability-kind">AKTİF YETENEK</span>
+                <strong class="ability-name" id="showcase-ability-name">Savaş Narası</strong>
+                <span class="ability-cd-pill" id="showcase-ability-cd">60 sn CD</span>
+              </div>
+              <p class="ability-desc" id="showcase-ability-summary"></p>
+              <p class="passive-desc" id="showcase-basic-summary"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="showcase-stats" id="showcase-hero-stats">
+          <!-- JS ile stat barları doldurulacak -->
+        </div>
+      </section>
+
+      <!-- Sağ: Savaş Başlatma & Mod Seçim Paneli -->
+      <section class="battle-panel" aria-label="Savaş ve Mod Seçimi">
+        <!-- Aktif Asker Birliği Özeti (3 Slot) -->
+        <div class="loadout-strip">
+          <div class="loadout-strip-header">
+            <span class="strip-label">SEÇİLİ ASKER BİRLİĞİ</span>
+            <span class="strip-count" id="menu-loadout-count">3 / 3 HAZIR</span>
+          </div>
+          <div class="loadout-slots" id="menu-loadout-slots">
+            <!-- JS ile 3 slot doldurulacak -->
+          </div>
+        </div>
+
+        <!-- Dereceli / Derecesiz Mod Seçici -->
+        <div class="ranked-selector" role="radiogroup" aria-label="Maç Türü">
+          <button
+            type="button"
+            id="queue-ranked-btn"
+            class="ranked-pill ranked-pill--active"
+            data-queue="ranked"
+            role="radio"
+            aria-checked="true"
+          >
+            <span class="ranked-pill-title">🏆 DERECELİ (Ranked)</span>
+            <span class="ranked-pill-sub">Kazan: +30 Kupa • Kaybet: -15 Kupa</span>
+          </button>
+
+          <button
+            type="button"
+            id="queue-unranked-btn"
+            class="ranked-pill"
+            data-queue="unranked"
+            role="radio"
+            aria-checked="false"
+          >
+            <span class="ranked-pill-title">🎯 DERECESİZ (Unranked)</span>
+            <span class="ranked-pill-sub">Kupa değişmez • Rahat altın kasma</span>
+          </button>
+        </div>
+
+        <!-- Ana CTA: SAVAŞA BAŞLA (1v1) -->
+        <div class="battle-cta-wrap">
+          <button id="start-battle-btn" class="btn-battle-primary" type="button">
+            <span class="btn-battle-shine" aria-hidden="true"></span>
+            <span class="btn-battle-kicker" id="start-battle-kicker">DERECELİ • KAZAN +500 / KAYBET +250 ALTIN</span>
+            <span class="btn-battle-text">SAVAŞA BAŞLA <span class="btn-battle-sub">(1v1)</span></span>
+          </button>
+        </div>
+
+        <!-- Mod Seçimi -->
+        <div class="mode-selector" role="radiogroup" aria-label="Oyun Modu Seçimi">
+          <button
+            type="button"
+            class="mode-card mode-card--active"
+            id="mode-bot-btn"
+            data-mode="bot"
+            role="radio"
+            aria-checked="true"
+          >
+            <div class="mode-card-top">
+              <span class="mode-dot" aria-hidden="true"></span>
+              <span class="mode-title">Bot'a Karşı</span>
+              <span class="mode-status mode-status--live">AKTİF</span>
+            </div>
+            <p class="mode-desc">Yapay zeka komutana karşı 1v1 taktik savunma pratiği yap.</p>
+          </button>
+
+          <button
+            type="button"
+            class="mode-card"
+            id="mode-online-btn"
+            data-mode="online"
+            role="radio"
+            aria-checked="false"
+          >
+            <div class="mode-card-top">
+              <span class="mode-dot" aria-hidden="true"></span>
+              <span class="mode-title">Online 1v1</span>
+              <span class="mode-status mode-status--live">CANLI</span>
+            </div>
+            <p class="mode-desc">4 haneli oda koduyla arkadaşınla gerçek zamanlı 1v1 kapış!</p>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Alt Menü Butonları -->
+    <nav class="bottom-nav" aria-label="Ana Menü Gezinme">
+      <button id="open-heroes-btn" class="nav-tactical-btn" type="button">
+        <span class="nav-btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+            <path d="M12 2l3 6 6 .9-4.5 4.3 1.1 6.3L12 16.5 6.4 19.5l1.1-6.3L3 8.9 9 8l3-6z"/>
+          </svg>
+        </span>
+        <span class="nav-btn-content">
+          <span class="nav-btn-title">KAHRAMANLAR</span>
+          <span class="nav-btn-sub" id="nav-hero-sub">10 Özel Kahraman</span>
+        </span>
+      </button>
+
+      <button id="open-loadout-btn" class="nav-tactical-btn nav-tactical-btn--green" type="button">
+        <span class="nav-btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+            <path d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="nav-btn-content">
+          <span class="nav-btn-title">ASKER BİRLİĞİ <span class="nav-btn-en">(Loadout)</span></span>
+          <span class="nav-btn-sub" id="nav-loadout-sub">3 / 3 Asker Seçili</span>
+        </span>
+      </button>
+
+      <button id="open-shop-btn" class="nav-tactical-btn nav-tactical-btn--shop" type="button">
+        <span class="nav-btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+            <path d="M4 9h16v11H4z"/>
+            <path d="M2 9l2-5h16l2 5"/>
+            <path d="M12 9v11"/>
+          </svg>
+        </span>
+        <span class="nav-btn-content">
+          <span class="nav-btn-title">DÜKKAN / PAKETLER</span>
+          <span class="nav-btn-sub" id="nav-shop-sub">Sandık Aç • Kart Topla</span>
+        </span>
+      </button>
+
+      <button id="open-leaderboard-btn" class="nav-tactical-btn nav-tactical-btn--rank" type="button">
+        <span class="nav-btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+            <path d="M8 21V11H4v10h4zm6 0V3h-4v18h4zm6 0v-7h-4v7h4z"/>
+          </svg>
+        </span>
+        <span class="nav-btn-content">
+          <span class="nav-btn-title">SIRALAMA</span>
+          <span class="nav-btn-sub" id="nav-rank-sub">Liderlik Tablosu</span>
+        </span>
+      </button>
+
+      <button id="open-quests-btn" class="nav-tactical-btn nav-tactical-btn--quests" type="button">
+        <span class="quest-notify-dot" id="quest-notify-dot" hidden></span>
+        <span class="nav-btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </span>
+        <span class="nav-btn-content">
+          <span class="nav-btn-title">GÖREVLER</span>
+          <span class="nav-btn-sub" id="nav-quests-sub">Günlük 3 Görev</span>
+        </span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- =========================================================
+       EKRAN 1.25: MAÇ ÖNCESİ GÖRSELLİ HARİTA SEÇİMİ & 1v1 OYLAMA
+       ========================================================= -->
+  <div id="map-select-screen" class="screen screen--map-select" hidden>
+    <div class="map-select-panel">
+      <div class="map-select-header">
+        <div>
+          <span class="loading-eyebrow" id="map-select-eyebrow">SAVAŞ HARİTASI SEÇİMİ</span>
+          <h2 class="map-select-title" id="map-select-title">HARİTA SEÇ</h2>
+        </div>
+        <div class="map-select-header-right">
+          <span id="map-vote-timer" class="map-vote-timer" hidden>10 sn</span>
+          <button type="button" id="map-select-back-btn" class="btn-return-menu">İptal</button>
+        </div>
+      </div>
+
+      <!-- 1v1 ONLINE ALTIN BAHİS PANELİ (ORTAYA ALTIN KOY) -->
+      <div id="bet-panel" class="bet-panel" hidden>
+        <div class="bet-panel-head">
+          <div>
+            <span class="bet-panel-eyebrow" id="bet-mode-label">🪙 ORTAYA ALTIN KOY (BAHİS)</span>
+            <p class="bet-panel-sub" id="bet-pool-summary">İki taraf da onaylamadan maç başlamaz • Havuz: 0 Altın</p>
+          </div>
+          <div class="bet-status-badges">
+            <span id="bet-my-status" class="bet-status-chip">SEN: BEKLİYOR</span>
+            <span id="bet-opp-status" class="bet-status-chip">RAKİP: BEKLİYOR</span>
+          </div>
+        </div>
+        <div class="bet-controls-row">
+          <div id="bet-options-group" class="bet-options-group"></div>
+          <button type="button" id="bet-confirm-btn" class="btn-bet-confirm">✓ BAHİSİ ONAYLA</button>
+        </div>
+      </div>
+
+      <p id="map-tiebreak-banner" class="map-tiebreak-banner" hidden></p>
+
+      <div id="map-select-grid" class="map-select-grid">
+        <!-- JS ile 3 haritanın görselli kartı render edilecek -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       EKRAN 1.5: TAKTİK YÜKLEME EKRANI (LOADING SCREEN)
+       ========================================================= -->
+  <div id="loading-screen" class="screen screen--loading" hidden>
+    <div class="loading-card">
+      <span class="loading-eyebrow">1v1 CEPHESİ HAZIRLANIYOR • BOT'A KARŞI</span>
+
+      <div class="loading-hero-stage">
+        <div class="loading-hero-glow" aria-hidden="true"></div>
+        <img id="loading-hero-img" class="loading-hero-img" src="" alt="Seçilen Kahraman">
+      </div>
+
+      <h2 id="loading-hero-name" class="loading-hero-name">Ağır Komutan Durukan</h2>
+      <span id="loading-hero-role" class="loading-hero-role">Ağır Komutan</span>
+
+      <div class="loading-bar-wrap">
+        <div class="loading-bar-header">
+          <span class="loading-status-text" id="loading-status-text">Savaş Alanı Yükleniyor...</span>
+          <strong class="loading-percent" id="loading-percent">0%</strong>
+        </div>
+        <div class="loading-bar-track">
+          <div class="loading-bar-fill" id="loading-progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="loading-tip-box">
+        <span class="loading-tip-tag">TAKTİK İPUCU</span>
+        <p id="loading-tip-text" class="loading-tip-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       EKRAN 2: TAM EKRAN 1v1 SAVAŞ SAHNESİ (BLOONS TD BATTLES 2 HUD)
+       ========================================================= -->
+  <div id="battle-screen" class="screen screen--battle" hidden>
+    <!-- 3D Three.js Sahne Alanı -->
+    <div id="battle-canvas-container" class="battle-canvas-container"></div>
+
+    <!-- ÜST BAR (HUD) -->
+    <header class="battle-hud-top">
+      <!-- Sol: Oyuncu Canı, Para, Eco (+6 sn Bar) -->
+      <div class="hud-player-stats">
+        <div class="hud-stat-pill hud-stat-pill--hp" title="Oyuncu Üs Canı">
+          <span class="hud-stat-icon">♥</span>
+          <span class="hud-stat-val" id="hud-player-hp">150</span>
+        </div>
+
+        <div class="hud-stat-pill hud-stat-pill--cash" title="Mevcut Para">
+          <span class="hud-stat-icon">$</span>
+          <span class="hud-stat-val" id="hud-player-cash">650</span>
+        </div>
+
+        <div class="hud-eco-box" title="Her 6 saniyede bir gelen Eco geliri">
+          <div class="hud-eco-top">
+            <span class="hud-eco-label">ECO</span>
+            <strong class="hud-eco-val" id="hud-player-eco">+250</strong>
+          </div>
+          <div class="hud-eco-track">
+            <div class="hud-eco-fill" id="hud-eco-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Orta: TUR Sayacı -->
+      <div class="hud-round-center">
+        <span class="hud-round-badge" id="hud-round-label">TUR 1</span>
+        <div class="hud-round-timer-track" title="Sonraki tur sayacı">
+          <div class="hud-round-timer-fill" id="hud-round-timer-fill"></div>
+        </div>
+      </div>
+
+      <!-- Sağ: Bot Canı + Ses + Ana Menü -->
+      <div class="hud-right-controls">
+        <div class="hud-stat-pill hud-stat-pill--bot" title="Rakip Üs Canı">
+          <span class="hud-bot-tag" id="hud-opponent-label">BOT</span>
+          <span class="hud-stat-icon">♥</span>
+          <span class="hud-stat-val" id="hud-bot-hp">150</span>
+        </div>
+
+        <button id="speed-toggle-btn" class="hud-zoom-btn" type="button" title="Oyun Hızı (1x / 2x)">1x HIZ</button>
+
+        <button id="zoom-reset-btn" class="hud-zoom-btn" type="button" title="Kamerayı 1x Sıfırla">1x</button>
+
+        <button id="battle-settings-btn" class="hud-mini-btn" type="button" title="Duraklat & Ses Ayarları (ESC)">⚙️</button>
+
+        <button id="battle-sound-btn" class="hud-mini-btn" type="button" title="Sesi Aç/Kapat">🔊</button>
+
+        <button id="back-to-menu-btn" class="btn-return-menu" type="button">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+            <path d="M12 4l-6 6 6 6M6 10h10"/>
+          </svg>
+          <span>Ana Menüye Dön</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- DEV BOSS ZOMBİ ÜST CAN BARI -->
+    <div id="boss-health-banner" class="boss-health-banner" hidden>
+      <div class="boss-health-head">
+        <span class="boss-health-title">☠️ DEV BOSS ZOMBİ</span>
+        <strong class="boss-health-nums" id="boss-health-nums">6500 / 6500</strong>
+      </div>
+      <div class="boss-health-track">
+        <div class="boss-health-fill" id="boss-health-fill" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Yerleştirme / Hedefleme İpucu Bandı -->
+    <div id="battle-hint-banner" class="battle-hint-banner" hidden></div>
+
+    <!-- SOL DİKEY PANEL: Kahraman + 3 Asker Kartı -->
+    <aside class="battle-left-panel" id="battle-unit-panel" aria-label="Asker ve Kahraman Yerleştirme">
+      <!-- JS ile seçili kahraman + 3 asker kartı render edilecek -->
+    </aside>
+
+    <!-- SAĞ YAN PANEL: Seçili Asker Yükseltme & Bilgi Paneli -->
+    <aside class="tower-inspector-panel" id="tower-inspector-panel" aria-label="Asker Bilgi ve Yükseltme Paneli" hidden>
+      <!-- JS ile tıklanan askerin kademe, hedef önceliği, yükseltme ve satış bilgisi doldurulacak -->
+    </aside>
+
+    <!-- SOL ALT SATAŞMA (BM / REPLİK) BUTONU VE ÇİZGİ ROMAN BALONCUĞU -->
+    <div class="battle-taunt-wrap">
+      <div id="taunt-popup" class="taunt-popup" hidden>
+        <button type="button" class="taunt-option" data-taunt-idx="0">
+          <img src="heroes/Yiyen%20samet.png" alt="Samet">
+          <span><strong>Samet:</strong> "Döner soğudu!"</span>
+        </button>
+        <button type="button" class="taunt-option" data-taunt-idx="1">
+          <img src="heroes/A%C4%9F%C4%B1r%20komutan%20Durukan.png" alt="Durukan">
+          <span><strong>Durukan:</strong> "Sesi aç!"</span>
+        </button>
+        <button type="button" class="taunt-option" data-taunt-idx="2">
+          <img src="heroes/Arhan%20hoca.png" alt="Arhan">
+          <span><strong>Arhan:</strong> "Bas bas, protein bitti!"</span>
+        </button>
+        <button type="button" class="taunt-option" data-taunt-idx="3">
+          <img src="heroes/kumarbaz%20%C3%A7ekmen.png" alt="Çekmen">
+          <span><strong>Çekmen:</strong> "Ekonomi bitti geçmiş olsun!"</span>
+        </button>
+      </div>
+      <button id="taunt-toggle-btn" class="taunt-toggle-btn" type="button" title="Sataşma / Replik Gönder">💬</button>
+    </div>
+
+    <div id="taunt-bubble" class="taunt-bubble" hidden>
+      <img id="taunt-bubble-img" class="taunt-bubble-img" src="" alt="">
+      <div class="taunt-bubble-body">
+        <span id="taunt-bubble-speaker" class="taunt-bubble-speaker"></span>
+        <p id="taunt-bubble-text" class="taunt-bubble-text"></p>
+      </div>
+    </div>
+
+    <div id="opp-taunt-bubble" class="taunt-bubble taunt-bubble--opponent" hidden>
+      <img id="opp-taunt-bubble-img" class="taunt-bubble-img" src="" alt="">
+      <div class="taunt-bubble-body">
+        <span id="opp-taunt-bubble-speaker" class="taunt-bubble-speaker"></span>
+        <p id="opp-taunt-bubble-text" class="taunt-bubble-text"></p>
+      </div>
+    </div>
+
+    <!-- ALT BAR: 5 Zombi Gönderme + 2 Boost + Sağ Alt Kahraman Yeteneği -->
+    <footer class="battle-hud-bottom">
+      <div class="hud-zombie-bar" id="hud-zombie-bar" aria-label="Rakibe Zombi Gönder">
+        <!-- JS ile 5 zombi butonu render edilecek -->
+      </div>
+
+      <div class="hud-boost-bar" aria-label="BTD Battles 2 Takviyeleri">
+        <button id="boost-tower-btn" class="hud-boost-btn hud-boost-btn--tower" type="button" title="10 sn tüm askerlere +%40 saldırı hızı">
+          <span class="boost-badge" id="boost-tower-uses">3</span>
+          <span class="boost-icon">⚡</span>
+          <span class="boost-title">ASKER BOOST</span>
+          <span class="boost-cd" id="boost-tower-cd">HAZIR</span>
+        </button>
+
+        <button id="boost-zombie-btn" class="hud-boost-btn hud-boost-btn--zombie" type="button" title="10 sn rakibin tüm zombilerine +%35 hız">
+          <span class="boost-badge" id="boost-zombie-uses">3</span>
+          <span class="boost-icon">🔥</span>
+          <span class="boost-title">ZOMBİ BOOST</span>
+          <span class="boost-cd" id="boost-zombie-cd">HAZIR</span>
+        </button>
+      </div>
+
+      <div class="hud-ability-wrap">
+        <div id="ability-choice-popup" class="ability-choice-popup" hidden></div>
+        <button id="hero-ability-btn" class="hud-ability-btn hud-ability-btn--locked" type="button" disabled>
+          <span class="hud-ability-kicker" id="hud-ability-kicker">KAHRAMAN YETENEĞİ</span>
+          <strong class="hud-ability-name" id="hud-ability-name">Önce Kahramanı Koy</strong>
+          <span class="hud-ability-cd" id="hud-ability-cd">KİLİTLİ</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Maç Sonucu (Zafer / Yenilgi) Overlay -->
+    <div id="battle-result-overlay" class="battle-result-overlay" hidden>
+      <div class="battle-result-card">
+        <span class="result-eyebrow" id="result-eyebrow">MAÇ SONA ERDİ</span>
+        <h2 class="result-title" id="result-title">ZAFER!</h2>
+        <p class="result-summary" id="result-summary"></p>
+        <div id="result-mvp-box" class="result-mvp-box" hidden>
+          <span class="result-mvp-kicker">★ MAÇIN YILDIZI (MVP) ★</span>
+          <div class="result-mvp-body">
+            <img id="result-mvp-img" class="result-mvp-img" src="" alt="MVP">
+            <div class="result-mvp-info">
+              <strong id="result-mvp-name"></strong>
+              <span id="result-mvp-stats"></span>
+            </div>
+          </div>
+        </div>
+        <div class="result-actions">
+          <button id="battle-rematch-btn" class="btn-battle-primary btn-battle-small" type="button">TEKRAR OYNA</button>
+          <button id="battle-exit-btn" class="btn-return-menu" type="button">Ana Menüye Dön</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OYUN İÇİ ESC DURAKLATMA & SES AYARLARI MENÜSÜ -->
+    <div id="pause-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pause-modal-title" hidden>
+      <div class="modal-panel modal-panel--pause">
+        <div class="modal-header">
+          <div>
+            <span class="modal-eyebrow">OYUN DURAKLATILDI</span>
+            <h2 id="pause-modal-title" class="modal-title">SES &amp; SİSTEM AYARLARI</h2>
+          </div>
+          <button type="button" id="pause-close-x" class="modal-close-btn" aria-label="Devam Et">✕</button>
+        </div>
+
+        <div class="modal-body pause-body">
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-master">Ana Ses (Master Volume)</label>
+              <strong id="val-master">85%</strong>
+            </div>
+            <input id="slider-master" class="tactical-slider" type="range" min="0" max="100" value="85">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-music">Müzik Sesi (Arka Plan)</label>
+              <strong id="val-music">50%</strong>
+            </div>
+            <input id="slider-music" class="tactical-slider" type="range" min="0" max="100" value="50">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-sfx">Efekt Sesi (SFX)</label>
+              <strong id="val-sfx">80%</strong>
+            </div>
+            <input id="slider-sfx" class="tactical-slider" type="range" min="0" max="100" value="80">
+          </div>
+
+          <button type="button" id="pause-fullscreen-btn" class="btn-fullscreen-toggle">
+            ⛶ TAM EKRAN AÇ / KAPAT
+          </button>
+        </div>
+
+        <div class="pause-actions">
+          <button type="button" id="resume-battle-btn" class="btn-battle-primary btn-battle-small">OYUNA DEVAM ET</button>
+          <button type="button" id="pause-exit-btn" class="btn-return-menu">ANA MENÜYE DÖN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 1: KAHRAMANLAR (HEROES)
+       ========================================================= -->
+  <div id="heroes-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="heroes-modal-title" hidden>
+    <div class="modal-panel modal-panel--heroes">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">EKİP KADROSU • İNCELEMEK İÇİN KARTA TIKLA</span>
+          <h2 id="heroes-modal-title" class="modal-title">KAHRAMANLAR (10)</h2>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="heroes-modal" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="modal-body modal-body--split">
+        <div id="heroes-grid" class="heroes-grid">
+          <!-- JS ile 10 kahraman kartı render edilecek -->
+        </div>
+
+        <aside id="hero-detail-panel" class="hero-detail-panel" aria-label="Kahraman Bilgi Paneli">
+          <!-- JS ile tıklanan kahramanın detaylı istatistik ve yetenek paneli render edilecek -->
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: ASKER BİRLİĞİ (LOADOUT)
+       ========================================================= -->
+  <div id="loadout-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loadout-modal-title" hidden>
+    <div class="modal-panel modal-panel--wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">MAÇ KADROSU • EN FAZLA 3 ASKER</span>
+          <h2 id="loadout-modal-title" class="modal-title">ASKER BİRLİĞİ (LOADOUT)</h2>
+        </div>
+        <div class="modal-header-right">
+          <span class="selection-counter" id="loadout-modal-counter">3 / 3 Seçili</span>
+          <button type="button" class="modal-close-btn" data-close-modal="loadout-modal" aria-label="Kapat">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div id="towers-grid" class="towers-grid">
+          <!-- JS ile 5 asker kartı render edilecek -->
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <p class="modal-hint">Maça başlamak için birlik kadronuzda <strong>3 asker</strong> seçili olmalıdır.</p>
+        <button type="button" class="btn-confirm-loadout" id="confirm-loadout-btn">BİRLİĞİ ONAYLA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: DÜKKAN / PAKETLER (SHOP & PACKS)
+       ========================================================= -->
+  <div id="shop-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title" hidden>
+    <div class="modal-panel modal-panel--shop">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">İKMAL SANDIKLARI • KAHRAMAN KARTI TOPLA</span>
+          <h2 id="shop-modal-title" class="modal-title">DÜKKAN / PAKETLER</h2>
+        </div>
+        <div class="modal-header-right">
+          <span class="gold-pill gold-pill--lg">🪙 <strong id="shop-gold-value">500</strong> Altın</span>
+          <button type="button" class="modal-close-btn" data-close-modal="shop-modal" aria-label="Kapat">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="shop-packs-grid">
+          <article class="pack-card">
+            <div class="pack-visual">
+              <img src="ui/standard_pack.png" alt="Standart Askeri Sandık">
+            </div>
+            <h3 class="pack-title">Standart Askeri Sandık</h3>
+            <p class="pack-desc">İçinden <strong>3 rastgele kahraman kartı</strong> çıkar. Ekibini hızla güçlendir!</p>
+            <button type="button" class="btn-buy-pack" data-buy-pack="standard">
+              <span>SATIN AL &amp; AÇ</span>
+              <strong>🪙 200 Altın</strong>
+            </button>
+          </article>
+
+          <article class="pack-card pack-card--epic">
+            <span class="pack-ribbon">EN AVANTAJLI</span>
+            <div class="pack-visual">
+              <img src="ui/epic_pack.png" alt="Destansı Ekip Sandığı">
+            </div>
+            <h3 class="pack-title">Destansı Ekip Sandığı</h3>
+            <p class="pack-desc">İçinden <strong>8 rastgele kahraman kartı</strong> çıkar. Yüksek seviye yükseltmeler için ideal!</p>
+            <button type="button" class="btn-buy-pack btn-buy-pack--epic" data-buy-pack="epic">
+              <span>SATIN AL &amp; AÇ</span>
+              <strong>🪙 500 Altın</strong>
+            </button>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PAKET AÇILMA ANİMASYONU OVERLAY (3D KART FLIP)
+       ========================================================= -->
+  <div id="pack-opening-overlay" class="pack-opening-overlay" hidden>
+    <div class="pack-flash-burst" id="pack-flash-burst" aria-hidden="true"></div>
+
+    <div class="pack-shake-stage" id="pack-shake-stage">
+      <img id="pack-shake-img" class="pack-shake-img" src="ui/standard_pack.png" alt="Açılan Sandık">
+      <span class="pack-shake-label">SANDIK AÇILIYOR...</span>
+    </div>
+
+    <div class="pack-reveal-stage" id="pack-reveal-stage" hidden>
+      <h2 class="pack-reveal-title" id="pack-reveal-title">KAZANILAN KAHRAMAN KARTLARI</h2>
+      <div class="pack-cards-reveal" id="pack-cards-reveal"></div>
+      <button type="button" id="pack-collect-btn" class="btn-battle-primary btn-battle-small">TOPLA VE DEVAM ET</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 4: LİDERLİK TABLOSU (SIRALAMA)
+       ========================================================= -->
+  <div id="leaderboard-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title" hidden>
+    <div class="modal-panel modal-panel--leaderboard">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">KUPA &amp; RÜTBE SIRALAMASI</span>
+          <h2 id="leaderboard-modal-title" class="modal-title">LİDERLİK TABLOSU</h2>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="leaderboard-modal" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="rank-legend">
+          <span>0-199 <strong>Er</strong></span>
+          <span>200-499 <strong>Onbaşı</strong></span>
+          <span>500-999 <strong>Çavuş</strong></span>
+          <span>1000-1999 <strong>Yüzbaşı</strong></span>
+          <span>2000+ <strong>Mareşal</strong></span>
+        </div>
+        <div id="leaderboard-list" class="leaderboard-list">
+          <!-- JS ile sıralama satırları render edilecek -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 5: GÜNLÜK GÖREVLER (DAILY QUESTS)
+       ========================================================= -->
+  <div id="quests-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quests-modal-title" hidden>
+    <div class="modal-panel modal-panel--quests">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">HER GÜN YENİLENİR • ALTIN KAZAN</span>
+          <h2 id="quests-modal-title" class="modal-title">GÜNLÜK GÖREVLER</h2>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="quests-modal" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="quests-list" class="quests-list">
+          <!-- JS ile 3 günlük görev render edilecek -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 6: ONLINE 1v1 ODA LOBİSİ (ODA KUR / ODAYA KATIL)
+       ========================================================= -->
+  <div id="online-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="online-modal-title" hidden>
+    <div class="modal-panel modal-panel--online">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">GERÇEK ZAMANLI 1v1 • FIREBASE</span>
+          <h2 id="online-modal-title" class="modal-title">ONLINE 1v1 LOBİSİ</h2>
+        </div>
+        <button type="button" class="modal-close-btn" id="close-online-modal-btn" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="online-grid">
+          <!-- ODA KUR -->
+          <div class="online-box">
+            <h3 class="online-box-title">ODA KUR</h3>
+            <p class="online-box-desc">4 haneli özel oda kodu oluştur ve arkadaşınla paylaş. Harita ve Dereceli seçimin geçerli olur.</p>
+            <button type="button" id="create-room-btn" class="btn-battle-primary btn-battle-small">ODA KUR</button>
+
+            <div id="waiting-room-box" class="waiting-room-box" hidden>
+              <span class="waiting-label">ODA KODUN</span>
+              <div class="room-code-row">
+                <strong id="online-room-code" class="room-code-display">----</strong>
+                <button type="button" id="copy-room-code-btn" class="btn-copy-code">KOPYALA</button>
+              </div>
+              <div class="waiting-status">
+                <span class="live-pulse" aria-hidden="true"></span>
+                <span>Rakip Bekleniyor...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ODAYA KATIL -->
+          <div class="online-box">
+            <h3 class="online-box-title">ODAYA KATIL</h3>
+            <p class="online-box-desc">Arkadaşının paylaştığı 4 haneli oda kodunu gir ve anında savaşa bağlan!</p>
+            <div class="join-code-wrap">
+              <input id="join-room-code-input" class="join-code-input" type="text" inputmode="numeric" maxlength="4" placeholder="4821">
+              <button type="button" id="join-room-btn" class="btn-confirm-loadout">ODAYA KATIL</button>
+            </div>
+          </div>
+        </div>
+
+        <p id="online-error" class="auth-error online-error" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: KUPA YOLU (TROPHY ROAD)
+       ========================================================= -->
+  <div id="trophy-road-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="trophy-road-title" hidden>
+    <div class="modal-panel modal-panel--trophy-road">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">İLERLEME ÖDÜLLERİ • KUPA YOLU</span>
+          <h2 id="trophy-road-title" class="modal-title">KUPA YOLU</h2>
+        </div>
+        <div class="modal-header-right">
+          <span class="trophy-pill">🏆 <strong id="trophy-road-current">0</strong> Kupa</span>
+          <button type="button" class="modal-close-btn" data-close-modal="trophy-road-modal" aria-label="Kapat">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="trophy-road-scroll">
+          <div class="trophy-road-track" id="trophy-road-track">
+            <!-- JS ile yatay kilometre taşı kartları render edilecek -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirim (Toast) Alanı -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Firebase Realtime Database SDK (CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <!-- Modüler Oyun Scriptleri -->
+  <script src="js/firebase.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/data/heroes.js"></script>
+  <script src="js/data/towers.js"></script>
+  <script src="js/data/zombies.js"></script>
+  <script src="js/data/maps.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/battleScene.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

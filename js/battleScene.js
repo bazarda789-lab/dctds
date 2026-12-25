@@ -1,0 +1,3879 @@
+/**
+ * DCTDS — Tam Ekran Özel Harita (maps/mapsbattle_map.jpeg) 1v1 Savaş Motoru
+ * Kenarlarda sıfır siyah boşluk (%100 viewport), 3 U-dönüşlü asfalt yol hizalaması,
+ * çimenlik alan kontrolü, 3 kademeli yükseltme ve 10 kahraman / 5 zombi mekaniği.
+ */
+(function () {
+  'use strict';
+
+  const ZOMBIES_DATA = () => (window.TDData && window.TDData.zombies) || [];
+  const TOWERS_DATA = () => (window.TDData && window.TDData.towers) || [];
+  const HEROES_DATA = () => (window.TDData && window.TDData.heroes) || [];
+  const AUDIO = () => window.GameAudio;
+
+  const MAPS_DATA = () => (window.TDData && window.TDData.maps) || [];
+  const MORTAR_SHELL_PATH = 'projectiles/mortar_shell.png';
+  const POKER_CARD_PATH = 'projectiles/poker_card.png';
+  const BRIEFCASE_PATH = 'projectiles/briefcase.png';
+  const PUNCH_EFFECT_PATH = 'projectiles/punch_effect.png';
+  const WRENCH_PATH = 'projectiles/wrench.png';
+  const DONER_PATH = 'projectiles/doner.png';
+  const TOXIC_CAKE_PATH = 'projectiles/toxic_cake.png';
+  const WHITE_GLUE_PATH = 'projectiles/white_glue.png';
+  const FLAME_STREAM_PATH = 'projectiles/flame_stream.png';
+  const BURN_EFFECT_PATH = 'projectiles/burn_effect.png';
+  const SNIPER_RETICLE_PATH = 'projectiles/sniper_reticle.png';
+  const HELICOPTER_PATH = 'projectiles/helicopter.png';
+
+  // Her kule ve kahraman için silah namlu ucu (muzzle) offsetleri (sprite yüksekliğine oranlı)
+  const MUZZLE_OFFSETS = {
+    'tower-piyade':              { x: 0.36, y: -0.50 },
+    'tower-pompali':             { x: 0.34, y: -0.47 },
+    'tower-keskin':              { x: 0.48, y: -0.52 },
+    'tower-havan':               { x: 0.12, y: -0.68 },
+    'tower-vss':                 { x: 0.42, y: -0.50 },
+    'tower-alev':                { x: 0.40, y: -0.46 },
+    'hero-bazrcan':              { x: 0.36, y: -0.54 },
+    'hero-teknoloji-uzmani-dodi':{ x: 0.30, y: -0.52 },
+    'hero-kumarbaz-cekmen':      { x: 0.28, y: -0.52 },
+    'hero-is-adami-mencik':      { x: 0.26, y: -0.48 },
+    'hero-mekanik-akif':         { x: 0.30, y: -0.54 },
+    'hero-yiyen-samet':          { x: 0.28, y: -0.52 },
+    'hero-pasta-mirik':          { x: 0.26, y: -0.52 },
+    'hero-arhan-hoca':           { x: 0.28, y: -0.52 },
+    'hero-agir-komutan-durukan': { x: 0.04, y: -0.66 },
+    'hero-komutan-sensel':       { x: 0.24, y: -0.52 },
+    'hero-korucu-canikli':       { x: 0.44, y: -0.54 }
+  };
+  const SUMMON_IMAGES = {
+    turret: 'summons/akif_turret.png',
+    doner_shop: 'summons/samet_doner_shop.png',
+    marcher: 'summons/eray_soldier.png'
+  };
+
+  const TAUNTS = [
+    { speaker: 'Yiyen Samet', text: 'Döner soğudu!', image: 'heroes/Yiyen samet.png' },
+    { speaker: 'Ağır Komutan Durukan', text: 'Sesi aç!', image: 'heroes/Ağır komutan Durukan.png' },
+    { speaker: 'Arhan Hoca', text: 'Bas bas, protein bitti!', image: 'heroes/Arhan hoca.png' },
+    { speaker: 'Kumarbaz Çekmen', text: 'Ekonomi bitti geçmiş olsun!', image: 'heroes/kumarbaz çekmen.png' }
+  ];
+
+  const ECO_INTERVAL = 6.0;
+  const ROUND_INTERVAL = 15.0;
+  const MIN_ZOOM = 1.0;
+  const MAX_ZOOM = 2.5;
+
+  let activeMap = null;
+  let tauntTimerId = null;
+  let oppTauntTimerId = null;
+
+  function playSfx(key) {
+    if (AUDIO() && typeof AUDIO().play === 'function') {
+      AUDIO().play(key);
+    }
+  }
+
+  // maps/mapsbattle_map.jpeg üzerindeki SOL cephe asfalt yolu (normalize 0..1 koordinatlar)
+  // Üst sol tünel -> 3 kıvrımlı U dönüşü -> Alt sol üs kapısı
+  const LEFT_LANE_WAYPOINTS = [
+    { u: 0.092, v: 0.135 },
+    { u: 0.145, v: 0.215 },
+    { u: 0.340, v: 0.215 },
+    { u: 0.386, v: 0.246 },
+    { u: 0.402, v: 0.312 },
+    { u: 0.386, v: 0.380 },
+    { u: 0.340, v: 0.412 },
+    { u: 0.145, v: 0.412 },
+    { u: 0.096, v: 0.442 },
+    { u: 0.080, v: 0.512 },
+    { u: 0.096, v: 0.580 },
+    { u: 0.145, v: 0.610 },
+    { u: 0.340, v: 0.610 },
+    { u: 0.386, v: 0.642 },
+    { u: 0.402, v: 0.708 },
+    { u: 0.386, v: 0.775 },
+    { u: 0.340, v: 0.805 },
+    { u: 0.175, v: 0.805 },
+    { u: 0.125, v: 0.840 },
+    { u: 0.088, v: 0.895 }
+  ];
+
+  // SAĞ cephe (Bot) tam ayna simetrisi
+  const RIGHT_LANE_WAYPOINTS = LEFT_LANE_WAYPOINTS.map((p) => ({ u: 1 - p.u, v: p.v }));
+
+  // Bot'un sağ cephedeki yeşil çimenlik stratejik kule noktaları
+  const BOT_SPOTS = [
+    { u: 0.72, v: 0.31 },
+    { u: 0.66, v: 0.51 },
+    { u: 0.72, v: 0.71 },
+    { u: 0.79, v: 0.31 },
+    { u: 0.74, v: 0.51 },
+    { u: 0.79, v: 0.71 },
+    { u: 0.82, v: 0.51 },
+    { u: 0.65, v: 0.31 },
+    { u: 0.65, v: 0.71 },
+    { u: 0.73, v: 0.14 },
+    { u: 0.68, v: 0.88 },
+    { u: 0.78, v: 0.88 }
+  ];
+
+  // Canvas & Görsel Önbelleği
+  let containerEl = null;
+  let canvas = null;
+  let ctx = null;
+  let viewW = 1280;
+  let viewH = 800;
+  let dpr = 1;
+
+  let mapImg = null;
+  let mapMaskData = null;
+  const MASK_W = 256;
+  const MASK_H = 144;
+  const imageCache = new Map();
+
+  // Olay & Döngü referansları
+  let animFrameId = null;
+  let resizeObserver = null;
+  let resizeHandler = null;
+  let pointerMoveHandler = null;
+  let pointerDownHandler = null;
+  let pointerUpHandler = null;
+  let wheelHandler = null;
+  let contextMenuHandler = null;
+  let keyDownHandler = null;
+  let keyUpHandler = null;
+
+  let pointerU = -1;
+  let pointerV = -1;
+  let pointerInside = false;
+
+  // Akıcı Zoom / Pan Kamera Durumu
+  const cam = {
+    zoom: 1.0,
+    targetZoom: 1.0,
+    panX: 0,
+    panY: 0,
+    targetPanX: 0,
+    targetPanY: 0,
+    isPanning: false,
+    panButton: -1,
+    panStartX: 0,
+    panStartY: 0,
+    panOriginX: 0,
+    panOriginY: 0,
+    panMoved: false,
+    spaceHeld: false
+  };
+
+  // Maç durumu & HUD
+  let game = null;
+  let hudCallbacks = null;
+  let lastFrameTime = 0;
+  let hud = {};
+  let hudBound = false;
+
+  function cacheHudDom() {
+    hud = {
+      playerHp: document.getElementById('hud-player-hp'),
+      playerCash: document.getElementById('hud-player-cash'),
+      playerEco: document.getElementById('hud-player-eco'),
+      ecoFill: document.getElementById('hud-eco-fill'),
+      roundLabel: document.getElementById('hud-round-label'),
+      roundTimerFill: document.getElementById('hud-round-timer-fill'),
+      botHp: document.getElementById('hud-bot-hp'),
+      opponentLabel: document.getElementById('hud-opponent-label'),
+      bossHealthBanner: document.getElementById('boss-health-banner'),
+      bossHealthFill: document.getElementById('boss-health-fill'),
+      bossHealthNums: document.getElementById('boss-health-nums'),
+      resultMvpBox: document.getElementById('result-mvp-box'),
+      resultMvpImg: document.getElementById('result-mvp-img'),
+      resultMvpName: document.getElementById('result-mvp-name'),
+      resultMvpStats: document.getElementById('result-mvp-stats'),
+      speedToggleBtn: document.getElementById('speed-toggle-btn'),
+      zoomResetBtn: document.getElementById('zoom-reset-btn'),
+      boostTowerBtn: document.getElementById('boost-tower-btn'),
+      boostTowerUses: document.getElementById('boost-tower-uses'),
+      boostTowerCd: document.getElementById('boost-tower-cd'),
+      boostZombieBtn: document.getElementById('boost-zombie-btn'),
+      boostZombieUses: document.getElementById('boost-zombie-uses'),
+      boostZombieCd: document.getElementById('boost-zombie-cd'),
+      tauntToggleBtn: document.getElementById('taunt-toggle-btn'),
+      tauntPopup: document.getElementById('taunt-popup'),
+      tauntBubble: document.getElementById('taunt-bubble'),
+      tauntBubbleImg: document.getElementById('taunt-bubble-img'),
+      tauntBubbleSpeaker: document.getElementById('taunt-bubble-speaker'),
+      tauntBubbleText: document.getElementById('taunt-bubble-text'),
+      oppTauntBubble: document.getElementById('opp-taunt-bubble'),
+      oppTauntBubbleImg: document.getElementById('opp-taunt-bubble-img'),
+      oppTauntBubbleSpeaker: document.getElementById('opp-taunt-bubble-speaker'),
+      oppTauntBubbleText: document.getElementById('opp-taunt-bubble-text'),
+      unitPanel: document.getElementById('battle-unit-panel'),
+      inspectorPanel: document.getElementById('tower-inspector-panel'),
+      zombieBar: document.getElementById('hud-zombie-bar'),
+      abilityBtn: document.getElementById('hero-ability-btn'),
+      abilityKicker: document.getElementById('hud-ability-kicker'),
+      abilityName: document.getElementById('hud-ability-name'),
+      abilityCd: document.getElementById('hud-ability-cd'),
+      choicePopup: document.getElementById('ability-choice-popup'),
+      hintBanner: document.getElementById('battle-hint-banner'),
+      resultOverlay: document.getElementById('battle-result-overlay'),
+      resultTitle: document.getElementById('result-title'),
+      resultSummary: document.getElementById('result-summary')
+    };
+  }
+
+  /* =========================================================
+     GÖRSEL YÜKLEME & ÇİMENLİK PİKSEL MASKESİ
+     ========================================================= */
+  function getImage(path) {
+    const key = encodeURI(path);
+    if (imageCache.has(key)) return imageCache.get(key);
+    const img = new Image();
+    img.src = key;
+    imageCache.set(key, img);
+    return img;
+  }
+
+  function loadMapImage() {
+    const imgPath = (activeMap && activeMap.image) || 'maps/mapsbattle_map.jpeg';
+    mapMaskData = null;
+    mapImg = getImage(imgPath);
+    const buildMask = () => {
+      try {
+        const off = document.createElement('canvas');
+        off.width = MASK_W;
+        off.height = MASK_H;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(mapImg, 0, 0, MASK_W, MASK_H);
+        mapMaskData = octx.getImageData(0, 0, MASK_W, MASK_H).data;
+      } catch {
+        mapMaskData = null;
+      }
+    };
+    if (mapImg.complete && mapImg.naturalWidth > 0) buildMask();
+    else mapImg.addEventListener('load', buildMask, { once: true });
+  }
+
+  function isValidTerrainPixel(u, v) {
+    if (!mapMaskData) return true;
+    const mx = Math.max(0, Math.min(MASK_W - 1, Math.floor(u * MASK_W)));
+    const my = Math.max(0, Math.min(MASK_H - 1, Math.floor(v * MASK_H)));
+    const idx = (my * MASK_W + mx) * 4;
+    const r = mapMaskData[idx];
+    const g = mapMaskData[idx + 1];
+    const b = mapMaskData[idx + 2];
+    if (activeMap && typeof activeMap.isTerrainValid === 'function') {
+      return activeMap.isTerrainValid(r, g, b);
+    }
+    return g > r + 8 && g > b + 22 && g > 75;
+  }
+
+  function getActiveWaypoints(side) {
+    if (activeMap) {
+      return side === 'player' ? activeMap.leftWaypoints : activeMap.rightWaypoints;
+    }
+    return side === 'player' ? LEFT_LANE_WAYPOINTS : RIGHT_LANE_WAYPOINTS;
+  }
+
+  function getActiveBotSpots() {
+    return (activeMap && activeMap.botSpots) || BOT_SPOTS;
+  }
+
+  /* =========================================================
+     KOORDİNAT & MESAFE YARDIMCILARI (EKRAN ORANINA BAĞIMSIZ)
+     ========================================================= */
+  function normDist(u1, v1, u2, v2) {
+    // 16:9 oranına göre dengeli mesafe (ekran genişliği 1.0, yüksekliği ~0.5625)
+    const du = u2 - u1;
+    const dv = (v2 - v1) * 0.58;
+    return Math.hypot(du, dv);
+  }
+
+  function distToSegment(pu, pv, u1, v1, u2, v2) {
+    const sx = 1;
+    const sy = 0.58;
+    const px = pu * sx;
+    const py = pv * sy;
+    const ax = u1 * sx;
+    const ay = v1 * sy;
+    const bx = u2 * sx;
+    const by = v2 * sy;
+
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+    let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function isValidPlacement(u, v, side) {
+    const b = (activeMap && activeMap.bounds) || { minU: 0.025, maxU: 0.440, minV: 0.06, maxV: 0.94 };
+    if (side === 'player') {
+      if (u < b.minU || u > b.maxU || v < b.minV || v > b.maxV) return false;
+    } else {
+      if (u < 1 - b.maxU || u > 1 - b.minU || v < b.minV || v > b.maxV) return false;
+    }
+
+    const pts = getActiveWaypoints(side);
+    const clearance = (activeMap && activeMap.roadClearance) || 0.044;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      if (distToSegment(u, v, pts[i].u, pts[i].v, pts[i + 1].u, pts[i + 1].v) < clearance) {
+        return false;
+      }
+    }
+
+    if (!isValidTerrainPixel(u, v)) return false;
+
+    for (let i = 0; i < game.units.length; i += 1) {
+      const other = game.units[i];
+      if (other.side === side && normDist(u, v, other.u, other.v) < 0.042) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // Harita normalize menziline çevrim (1 birim eski menzil ≈ 0.022 normalize genişlik)
+  function rangeToNorm(r) {
+    return r * 0.021;
+  }
+
+  function getUnitRangeNorm(unitDef, isHero) {
+    if (!isHero) return rangeToNorm((unitDef.combat && unitDef.combat.range) || 6.0);
+    const label = (unitDef.basicAttack && unitDef.basicAttack.rangeLabel) || '';
+    if (label.includes('Uzun')) return rangeToNorm(12.5);
+    if (label.includes('Yakın')) return rangeToNorm(5.2);
+    if (label.includes('Yok')) return rangeToNorm(6.0);
+    return rangeToNorm(8.0);
+  }
+
+  /* =========================================================
+     YÜKSELTME STAT HESAPLAYICI (LV 1 / LV 2 / LV 3)
+     ========================================================= */
+  function computeTowerStats(def, level) {
+    const base = def.combat;
+    const stats = {
+      damage: base.damage || 0,
+      attackSpeed: base.attackSpeed || 0,
+      range: rangeToNorm(base.range || 6.0),
+      sfx: base.sfx || 'shoot_piyade',
+      projectileColor: base.projectileColor || '#fbbf24',
+      laserColor: base.laserColor || '#fde047',
+      burstCount: base.burstCount || 1,
+      burstInterval: base.burstInterval || 0.075,
+      camoDetect: Boolean(base.camoDetect),
+      armorPierce: Boolean(base.armorPierce),
+      shieldBonus: base.shieldBonus || 0,
+      grantsCamo: Boolean(base.grantsCamo),
+      isFlamethrower: Boolean(base.isFlamethrower),
+      coneHalfAngle: base.coneHalfAngle || 0.36,
+      aoeRadius: rangeToNorm(base.aoeRadius || 0),
+      pellets: base.pellets || 1,
+      pierce: base.pierce || 1,
+      salvo: base.salvo || 1,
+      armoredBonus: 0,
+      bossBonus: 0,
+      burnDps: 0,
+      burnDuration: 0,
+      knockback: 0,
+      stunDuration: 0,
+      buffAura: base.buffAura ? { ...base.buffAura } : null,
+      image: def.image,
+      tierName: 'Temel'
+    };
+
+    const upgrades = def.upgrades || [];
+    for (let i = 0; i < upgrades.length; i += 1) {
+      const up = upgrades[i];
+      if (up.level <= level) {
+        stats.image = up.image || stats.image;
+        stats.tierName = up.name;
+        const m = up.mods || {};
+        if (m.damageAdd) stats.damage += m.damageAdd;
+        if (m.speedMult && stats.attackSpeed > 0) stats.attackSpeed /= m.speedMult;
+        if (m.rangeMult) stats.range *= m.rangeMult;
+        if (m.aoeAdd) stats.aoeRadius += rangeToNorm(m.aoeAdd);
+        if (m.aoeMult) stats.aoeRadius *= m.aoeMult;
+        if (m.pellets) stats.pellets = m.pellets;
+        if (m.pierce) stats.pierce = m.pierce;
+        if (m.salvo) stats.salvo = m.salvo;
+        if (m.burstCount) stats.burstCount = m.burstCount;
+        if (m.burstInterval) stats.burstInterval = m.burstInterval;
+        if (m.camoDetect) stats.camoDetect = true;
+        if (m.armorPierce) stats.armorPierce = true;
+        if (m.shieldBonus) stats.shieldBonus = m.shieldBonus;
+        if (m.laserColor) stats.laserColor = m.laserColor;
+        if (m.coneHalfAngleAdd) stats.coneHalfAngle += m.coneHalfAngleAdd;
+        if (m.armoredBonus) stats.armoredBonus = m.armoredBonus;
+        if (m.bossBonus) stats.bossBonus = m.bossBonus;
+        if (m.burnDps) stats.burnDps = m.burnDps;
+        if (m.burnDuration) stats.burnDuration = m.burnDuration;
+        if (m.knockback) stats.knockback = rangeToNorm(m.knockback);
+        if (m.stunDuration) stats.stunDuration = m.stunDuration;
+        if (m.projectileColor) stats.projectileColor = m.projectileColor;
+        if (m.buffAura) stats.buffAura = { ...m.buffAura };
+      }
+    }
+    return stats;
+  }
+
+  /* =========================================================
+     EFEKTLER
+     ========================================================= */
+  function getUnitMuzzleNorm(u) {
+    if (!u) return { u: 0.5, v: 0.5 };
+    const off = MUZZLE_OFFSETS[u.def.id] || { x: 0.28, y: -0.50 };
+    const baseH = u.isHero ? Math.max(62, viewH * 0.12) : Math.max(46, viewH * 0.088);
+    const facing = u.facing || (u.side === 'player' ? 1 : -1);
+    const px = u.u * viewW + off.x * baseH * facing;
+    const py = u.v * viewH + off.y * baseH;
+    return {
+      u: px / Math.max(1, viewW),
+      v: py / Math.max(1, viewH)
+    };
+  }
+
+  function spawnLaserTracer(fromU, fromV, toU, toV, color = '#fde047', width = 2.6, duration = 0.072, isExactMuzzle = false) {
+    game.effects.push({
+      type: 'laser_tracer',
+      fromU,
+      fromV,
+      toU,
+      toV,
+      color,
+      width,
+      isExactMuzzle,
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnOffmapLaser(fromU, fromV, toU, toV, color = '#ef4444', duration = 0.38) {
+    game.effects.push({
+      type: 'offmap_laser',
+      fromU,
+      fromV,
+      toU,
+      toV,
+      color,
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnGiantSlam(toU, toV, imagePath, sizePx, onImpact) {
+    game.effects.push({
+      type: 'giant_slam',
+      toU,
+      toV,
+      imagePath,
+      sizePx,
+      impacted: false,
+      onImpact,
+      age: 0,
+      duration: 0.62
+    });
+  }
+
+  function spawnHeroPopVfx(u, v, imagePath, sizePx = 76, duration = 0.72) {
+    game.effects.push({
+      type: 'hero_pop_vfx',
+      u,
+      v,
+      imagePath,
+      sizePx,
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnHoloScan(u, v, color = '#22c55e', duration = 0.65) {
+    game.effects.push({
+      type: 'holo_scan',
+      u,
+      v,
+      color,
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnProjectile(fromU, fromV, toU, toV, color, duration = 0.14, aoeRadius = 0) {
+    game.effects.push({
+      type: 'projectile',
+      fromU,
+      fromV,
+      toU,
+      toV,
+      color: color || '#fbbf24',
+      age: 0,
+      duration,
+      aoeRadius
+    });
+  }
+
+  function spawnRingEffect(u, v, radiusNorm, color, duration = 0.38) {
+    game.effects.push({
+      type: 'ring',
+      u,
+      v,
+      radiusNorm,
+      color: color || '#f59e0b',
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnUpgradeFlash(u, v) {
+    spawnRingEffect(u, v, 0.068, '#fbbf24', 0.52);
+    spawnRingEffect(u, v, 0.046, '#4ade80', 0.36);
+  }
+
+  function spawnFloatingText(u, v, text, color = '#4ade80') {
+    game.effects.push({
+      type: 'float_text',
+      u,
+      v,
+      text,
+      color,
+      age: 0,
+      duration: 1.05
+    });
+  }
+
+  function spawnMortarShell(fromU, fromV, toU, toV, payload) {
+    game.effects.push({
+      type: 'mortar_shell',
+      fromU,
+      fromV,
+      toU,
+      toV,
+      age: 0,
+      duration: 0.56,
+      payload
+    });
+  }
+
+  function spawnSpinningSpriteProjectile(fromU, fromV, toU, toV, imagePath, sizePx, spinSpeed, duration = 0.22) {
+    game.effects.push({
+      type: 'sprite_projectile',
+      fromU,
+      fromV,
+      toU,
+      toV,
+      imagePath,
+      sizePx,
+      spinSpeed,
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnPunchEffect(fromU, fromV, toU, toV) {
+    const angle = Math.atan2((toV - fromV) * viewH, (toU - fromU) * viewW);
+    game.effects.push({
+      type: 'punch_effect',
+      u: toU,
+      v: toV,
+      angle,
+      age: 0,
+      duration: 0.18
+    });
+  }
+
+  function triggerUnitAttackAnim(u, targetU, targetV) {
+    if (!u) return;
+    u.animTimer = 0.12;
+    if (Math.abs(targetU - u.u) > 0.002) {
+      u.facing = targetU >= u.u ? 1 : -1;
+    }
+    const dx = targetU - u.u;
+    const dy = (targetV - u.v) * 0.58;
+    const len = Math.hypot(dx, dy) || 1;
+    u.recoilDirU = dx / len;
+    u.recoilDirV = dy / len;
+  }
+
+  function spawnSmokeBurst(u, v, color = '#64748b', count = 9, spread = 0.04) {
+    for (let i = 0; i < count; i += 1) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const spd = spread * (0.5 + Math.random() * 0.8);
+      game.effects.push({
+        type: 'particle',
+        u,
+        v,
+        vu: Math.cos(ang) * spd,
+        vv: Math.sin(ang) * spd - 0.025,
+        radius: 6 + Math.random() * 10,
+        color,
+        age: 0,
+        duration: 0.45 + Math.random() * 0.35
+      });
+    }
+  }
+
+  function spawnPoisonCakeZone(u, v, radiusNorm) {
+    game.groundZones.push({
+      type: 'poison_cake',
+      side: 'player',
+      u,
+      v,
+      radiusNorm,
+      ttl: 2.0
+    });
+  }
+
+  function triggerScreenShake(duration = 0.28, intensity = 8) {
+    game.shakeTimer = Math.max(game.shakeTimer, duration);
+    game.shakeIntensity = Math.max(game.shakeIntensity, intensity);
+  }
+
+  function hasPlayerHeroId(heroId) {
+    return Boolean(game && game.selectedHero && game.selectedHero.id === heroId);
+  }
+
+  function getEffectiveUpgradeCost(unit, nextUp) {
+    let cost = nextUp.cost;
+    // Ağır Komutan Durukan Kimyası: Piyadeler %15 daha ucuza yükseltilir
+    if (unit.def.id === 'tower-piyade' && hasPlayerHeroId('hero-agir-komutan-durukan')) {
+      cost = Math.round(cost * 0.85);
+    }
+    return cost;
+  }
+
+  /* =========================================================
+     AKICI KAMERA (ZOOM & PAN + KENAR KİLİDİ)
+     ========================================================= */
+  function clampPan(px, py, z) {
+    const minX = viewW * (1 - z);
+    const minY = viewH * (1 - z);
+    return {
+      x: Math.max(minX, Math.min(0, px)),
+      y: Math.max(minY, Math.min(0, py))
+    };
+  }
+
+  function clampTargetCamera() {
+    cam.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.targetZoom));
+    const clamped = clampPan(cam.targetPanX, cam.targetPanY, cam.targetZoom);
+    cam.targetPanX = clamped.x;
+    cam.targetPanY = clamped.y;
+  }
+
+  function resetCamera(instant = false) {
+    cam.targetZoom = 1.0;
+    cam.targetPanX = 0;
+    cam.targetPanY = 0;
+    if (instant) {
+      cam.zoom = 1.0;
+      cam.panX = 0;
+      cam.panY = 0;
+    }
+  }
+
+  function updateCameraSmooth(dt) {
+    const k = 1 - Math.exp(-14 * dt);
+    cam.zoom += (cam.targetZoom - cam.zoom) * k;
+    cam.panX += (cam.targetPanX - cam.panX) * k;
+    cam.panY += (cam.targetPanY - cam.panY) * k;
+
+    if (Math.abs(cam.targetZoom - cam.zoom) < 0.0008) cam.zoom = cam.targetZoom;
+    if (Math.abs(cam.targetPanX - cam.panX) < 0.15) cam.panX = cam.targetPanX;
+    if (Math.abs(cam.targetPanY - cam.panY) < 0.15) cam.panY = cam.targetPanY;
+
+    const clamped = clampPan(cam.panX, cam.panY, cam.zoom);
+    cam.panX = clamped.x;
+    cam.panY = clamped.y;
+  }
+
+  /* =========================================================
+     ZOMBİ SPAWN, HASAR & ÖZEL ÖLÜM MEKANİKLERİ
+     ========================================================= */
+  function spawnZombie(zombieId, side, startWpIdx = 0, customPos = null) {
+    const def = ZOMBIES_DATA().find((z) => z.id === zombieId) || ZOMBIES_DATA()[0];
+    if (!def) return null;
+
+    const waypoints = getActiveWaypoints(side);
+    const startPt = customPos || waypoints[Math.min(startWpIdx, waypoints.length - 1)];
+
+    const u = startPt.u + (Math.random() - 0.5) * 0.01;
+    const v = startPt.v + (Math.random() - 0.5) * 0.012;
+
+    const zombie = {
+      uid: ++game.uidCounter,
+      id: def.id,
+      def,
+      side,
+      waypoints,
+      wpIndex: Math.max(1, startWpIdx + 1),
+      u,
+      v,
+      hp: def.hp,
+      maxHp: def.hp,
+      shieldHp: def.shieldHp || 0,
+      maxShieldHp: def.shieldHp || 0,
+      isCamo: Boolean(def.isCamo),
+      walkPhase: Math.random() * Math.PI * 2,
+      lastRicochetAt: 0,
+      baseSpeed: def.speed * 0.056,
+      progress: startWpIdx,
+      slowTimer: 0,
+      slowFactor: 1,
+      poisonTimer: 0,
+      poisonRate: 0,
+      burnTimer: 0,
+      burnDps: 0,
+      flameBurnTimer: 0,
+      flameBurnSourceUnit: null,
+      healPulseTimer: def.special && def.special.type === 'heal_pulse' ? (def.special.interval || 2.0) : 0,
+      stunTimer: 0,
+      hasteTimer: 0,
+      hasteFactor: 1,
+      dead: false
+    };
+
+    getImage(def.image);
+    game.zombies.push(zombie);
+    return zombie;
+  }
+
+  function knockbackZombie(z, amountNorm) {
+    if (!z || z.dead || z.id === 'boss') return;
+    const prevWp = z.waypoints[Math.max(0, z.wpIndex - 1)];
+    if (!prevWp) return;
+    const d = normDist(z.u, z.v, prevWp.u, prevWp.v);
+    if (d > 0.004) {
+      const ratio = Math.min(1, amountNorm / d);
+      z.u += (prevWp.u - z.u) * ratio;
+      z.v += (prevWp.v - z.v) * ratio;
+    }
+  }
+
+  function damageZombie(z, amount, options = {}) {
+    if (!z || z.dead || amount <= 0) return;
+    const src = options.sourceUnit || null;
+
+    if (z.shieldHp > 0) {
+      if (!options.armorPierce) {
+        // Normal mermiler kalkandan seker!
+        const now = performance.now();
+        if (now - (z.lastRicochetAt || 0) > 260) {
+          z.lastRicochetAt = now;
+          spawnRingEffect(z.u, z.v, 0.022, '#93c5fd', 0.22);
+          spawnFloatingText(z.u, z.v - 0.03, 'SEKTİ!', '#93c5fd');
+        }
+        return;
+      }
+      const shieldDmg = amount * (1 + (options.shieldBonus || 0));
+      const dealt = Math.min(z.shieldHp, shieldDmg);
+      z.shieldHp = Math.max(0, z.shieldHp - shieldDmg);
+      if (src) src.damageDealt = (src.damageDealt || 0) + dealt;
+      if (!options.silentHit) playSfx('zombie_hit');
+      if (z.shieldHp <= 0) {
+        spawnRingEffect(z.u, z.v, 0.048, '#38bdf8', 0.42);
+        spawnFloatingText(z.u, z.v - 0.04, 'KALKAN KIRILDI!', '#38bdf8');
+      }
+      return;
+    }
+
+    const dealt = Math.min(z.hp, amount);
+    z.hp -= amount;
+    if (src) src.damageDealt = (src.damageDealt || 0) + dealt;
+    if (!options.silentHit) playSfx('zombie_hit');
+    if (z.hp <= 0) {
+      if (src) src.kills = (src.kills || 0) + 1;
+      killZombie(z);
+    }
+  }
+
+  function killZombie(z) {
+    if (z.dead) return;
+    z.dead = true;
+    playSfx('zombie_die');
+
+    const bounty = Math.max(10, Math.round(z.def.cost * 0.45));
+    if (z.side === 'player') {
+      game.playerCash += bounty;
+      game.zombiesDefeated += 1;
+      if (hudCallbacks && hudCallbacks.onQuestProgress) {
+        hudCallbacks.onQuestProgress('kill_zombies', 1);
+      }
+    } else {
+      game.botCash += bounty;
+    }
+
+    if (z.def.special && z.def.special.type === 'speed_aura') {
+      const rad = rangeToNorm(z.def.special.radius);
+      spawnRingEffect(z.u, z.v, rad, '#22c55e', 0.45);
+      game.zombies.forEach((other) => {
+        if (!other.dead && other.side === z.side && normDist(other.u, other.v, z.u, z.v) <= rad) {
+          other.hasteTimer = Math.max(other.hasteTimer, z.def.special.duration);
+          other.hasteFactor = z.def.special.speedMultiplier;
+        }
+      });
+    } else if (z.def.special && z.def.special.type === 'stun_blast') {
+      // Bomba Zombisi: Büyük patlama + explosion.mp3 + yakındaki askerleri 2 sn sersemletir!
+      const rad = rangeToNorm(z.def.special.radius || 3.8);
+      if (z.side === 'player') playSfx('explosion');
+      spawnRingEffect(z.u, z.v, rad, '#ef4444', 0.48);
+      spawnRingEffect(z.u, z.v, rad * 0.65, '#facc15', 0.32);
+      spawnSmokeBurst(z.u, z.v, '#f97316', 12, 0.06);
+      triggerScreenShake(0.22, 6);
+      game.units.forEach((u) => {
+        if (u.side === z.side && normDist(u.u, u.v, z.u, z.v) <= rad) {
+          u.stunTimer = Math.max(u.stunTimer || 0, z.def.special.stunDuration || 2.0);
+          u.flameActive = false;
+          spawnFloatingText(u.u, u.v - 0.05, 'SERSEMLEDİ!', '#facc15');
+        }
+      });
+    } else if (z.def.special && z.def.special.type === 'spawn') {
+      spawnRingEffect(z.u, z.v, 0.06, '#ef4444', 0.5);
+      for (let i = 0; i < z.def.special.spawnCount; i += 1) {
+        spawnZombie(z.def.special.spawnZombieId, z.side, Math.max(0, z.wpIndex - 1), {
+          u: z.u + (i === 0 ? -0.01 : 0.01),
+          v: z.v
+        });
+      }
+    }
+  }
+
+  /* =========================================================
+     BİRİM YERLEŞTİRME, YÜKSELTME & SATIŞ
+     ========================================================= */
+  function placeUnit(def, isHero, u, v, side) {
+    const computed = isHero ? null : computeTowerStats(def, 1);
+    // Teknoloji Uzmanı Dodi Kimyası: Radar kulelerinin menzili +%30 artar
+    if (!isHero && side === 'player' && def.id === 'tower-radar' && hasPlayerHeroId('hero-teknoloji-uzmani-dodi')) {
+      computed.range *= 1.3;
+    }
+    const imgPath = isHero ? def.image : computed.image;
+    getImage(imgPath);
+
+    const unit = {
+      uid: ++game.uidCounter,
+      def,
+      isHero,
+      side,
+      u,
+      v,
+      level: 1,
+      totalSpent: def.cost,
+      priority: 'first',
+      computed,
+      range: isHero ? getUnitRangeNorm(def, true) : computed.range,
+      cooldown: 0,
+      passiveTimer: isHero && def.ability && def.ability.kind === 'passive' ? 3 : 0,
+      tempSpeedMult: 1,
+      tempSpeedTimer: 0,
+      stunTimer: 0,
+      damageDealt: 0,
+      kills: 0,
+      facing: side === 'player' ? 1 : -1,
+      overclockMult: 1.0,
+      overclockGrace: 0,
+      flameActive: false,
+      flameAngle: 0,
+      animTimer: 0,
+      recoilDirU: 0,
+      recoilDirV: 0
+    };
+
+    game.units.push(unit);
+
+    if (isHero && side === 'player') {
+      game.playerHeroUnit = unit;
+      game.heroAbilityCd = 0;
+    }
+
+    spawnRingEffect(u, v, 0.042, isHero ? def.accentColor || '#f59e0b' : '#22c55e', 0.35);
+    if (side === 'player') syncOnlineMyState();
+    return unit;
+  }
+
+  function syncOnlineMyState() {
+    if (!game || !game.isOnline || !window.OnlineRoom) return;
+    const myUnits = game.units
+      .filter((u) => u.side === 'player')
+      .map((u) => ({
+        id: u.def.id,
+        isHero: u.isHero,
+        level: u.level,
+        u: Number(u.u.toFixed(4)),
+        v: Number(u.v.toFixed(4))
+      }));
+    window.OnlineRoom.syncMyState(game.playerHp, myUnits);
+  }
+
+  function applyOpponentUnitsSnapshot(remoteUnits) {
+    if (!game || !game.isOnline) return;
+    // Sağ taraftaki eski rakip kulelerini temizle ve güncellerini ayna simetrisiyle koy
+    game.units = game.units.filter((u) => u.side === 'player');
+    if (!Array.isArray(remoteUnits)) return;
+
+    const allTowers = TOWERS_DATA();
+    const allHeroes = HEROES_DATA();
+
+    remoteUnits.forEach((ru) => {
+      const def = ru.isHero
+        ? allHeroes.find((h) => h.id === ru.id)
+        : allTowers.find((t) => t.id === ru.id);
+      if (!def) return;
+      const computed = ru.isHero ? null : computeTowerStats(def, ru.level || 1);
+      const imgPath = ru.isHero ? def.image : computed.image;
+      getImage(imgPath);
+      game.units.push({
+        uid: ++game.uidCounter,
+        def,
+        isHero: Boolean(ru.isHero),
+        side: 'bot',
+        u: 1 - ru.u,
+        v: ru.v,
+        level: ru.level || 1,
+        totalSpent: def.cost,
+        priority: 'first',
+        computed,
+        range: ru.isHero ? getUnitRangeNorm(def, true) : computed.range,
+        cooldown: 0,
+        passiveTimer: 0,
+        tempSpeedMult: 1,
+        tempSpeedTimer: 0,
+        animTimer: 0,
+        recoilDirU: 0,
+        recoilDirV: 0
+      });
+    });
+  }
+
+  function handleOpponentEvent(ev) {
+    if (!game || game.over || !ev) return;
+    if (ev.type === 'send_zombie' && ev.zombieId) {
+      spawnZombie(ev.zombieId, 'player');
+    } else if (ev.type === 'ability_durukan') {
+      game.globalBuffs.playerSpeedPenalty = 0.25;
+      game.globalBuffs.playerSpeedPenaltyTimer = 8;
+      notify('⚠️ Rakip Durukan Savaş Narası attı! Asker hızın -%25 (8 sn).', 'warn');
+    } else if (ev.type === 'ability_cekmen') {
+      game.globalBuffs.playerEcoDebuffTimer = 25;
+      notify('⚠️ Rakip Çekmen Eco Sabotajı yaptı! Eco gelirin %50 düştü (25 sn).', 'warn');
+    } else if (ev.type === 'ability_mirik_dmg') {
+      game.playerHp = Math.max(0, game.playerHp - 5);
+      syncOnlineMyState();
+      notify('⚠️ Rakip Pasta Mırık üssüne -5 Can hasarı verdi!', 'warn');
+      checkGameOver();
+    } else if (ev.type === 'ability_dodi_slow') {
+      const target = game.units.find((u) => u.side === 'player');
+      if (target) {
+        target.tempSpeedMult = 1 / 3.5;
+        target.tempSpeedTimer = 8;
+        notify(`⚠️ Rakip Dodi ${target.def.name} askerini 3.5× yavaşlattı (8 sn)!`, 'warn');
+      }
+    } else if (ev.type === 'zombie_boost') {
+      game.boosts.playerSideZombieBoostTimer = 10;
+      spawnRingEffect(0.24, 0.5, 0.28, '#ef4444', 0.6);
+      notify('🔥 Rakip ZOMBİ BOOST bastı! Haritandaki zombiler +%35 hızlı!', 'warn');
+    } else if (ev.type === 'taunt' && typeof ev.tauntIdx === 'number') {
+      const t = TAUNTS[ev.tauntIdx];
+      if (t) showOpponentTauntBubble(t);
+    }
+  }
+
+  function upgradeUnit(unit) {
+    if (!unit || unit.isHero || unit.side !== 'player') return;
+    const nextUp = (unit.def.upgrades || []).find((up) => up.level === unit.level + 1);
+    if (!nextUp) return;
+
+    const effectiveCost = getEffectiveUpgradeCost(unit, nextUp);
+    if (game.playerCash < effectiveCost) {
+      notify(`Yükseltme için $${effectiveCost} gerekiyor!`, 'warn');
+      return;
+    }
+
+    game.playerCash -= effectiveCost;
+    unit.level = nextUp.level;
+    unit.totalSpent += effectiveCost;
+    unit.computed = computeTowerStats(unit.def, unit.level);
+    if (unit.def.id === 'tower-radar' && hasPlayerHeroId('hero-teknoloji-uzmani-dodi')) {
+      unit.computed.range *= 1.3;
+    }
+    unit.range = unit.computed.range;
+    getImage(unit.computed.image);
+
+    spawnUpgradeFlash(unit.u, unit.v);
+    playSfx('upgrade');
+    if (hudCallbacks && hudCallbacks.onQuestProgress) {
+      hudCallbacks.onQuestProgress('upgrade_towers', 1);
+    }
+    notify(`${unit.def.name} → Lv${unit.level} ${nextUp.name} yükseltildi!`);
+    syncOnlineMyState();
+    renderInspectorPanel();
+    updateHud();
+  }
+
+  function sellUnit(unit) {
+    if (!unit || unit.side !== 'player') return;
+    const refund = Math.round(unit.totalSpent * 0.7);
+    game.playerCash += refund;
+
+    if (unit.damageDealt > 0) {
+      game.soldUnitRecords.push({
+        name: unit.def.name,
+        image: unit.isHero ? unit.def.image : unit.computed.image,
+        damageDealt: unit.damageDealt,
+        kills: unit.kills || 0
+      });
+    }
+
+    const idx = game.units.indexOf(unit);
+    if (idx !== -1) game.units.splice(idx, 1);
+
+    if (unit.isHero && game.playerHeroUnit === unit) {
+      game.playerHeroUnit = null;
+      game.heroAbilityCd = 0;
+    }
+    if (game.inspectedUnit === unit) {
+      selectUnitForInspection(null);
+    }
+
+    spawnRingEffect(unit.u, unit.v, 0.04, '#ef4444', 0.3);
+    playSfx('buy_sell');
+    syncOnlineMyState();
+    notify(`${unit.def.name} satıldı (+$${refund} iade).`);
+    updateHud();
+  }
+
+  function selectUnitForInspection(unit) {
+    game.inspectedUnit = unit;
+    renderInspectorPanel();
+  }
+
+  function renderInspectorPanel() {
+    if (!hud.inspectorPanel || !game) return;
+    const u = game.inspectedUnit;
+    if (!u) {
+      hud.inspectorPanel.hidden = true;
+      return;
+    }
+
+    const imgPath = u.isHero ? u.def.image : u.computed.image;
+    const tierText = u.isHero
+      ? `KAHRAMAN • ${u.def.role}`
+      : `Kademe ${u.level} / 3 • ${u.computed.tierName}`;
+    const refund = Math.round(u.totalSpent * 0.7);
+    const nextUp = u.isHero ? null : (u.def.upgrades || []).find((up) => up.level === u.level + 1);
+    const effectiveCost = nextUp ? getEffectiveUpgradeCost(u, nextUp) : 0;
+    const canAfford = nextUp ? game.playerCash >= effectiveCost : false;
+
+    const upgradeSectionHtml = u.isHero
+      ? `<div class="inspector-max-badge">ÖZEL KAHRAMAN (LV.${game.heroLevel})</div>`
+      : nextUp
+        ? `
+          <div class="inspector-upgrade-box">
+            <div class="inspector-upgrade-head">
+              <span class="inspector-upgrade-name">Lv${nextUp.level}: ${nextUp.name}</span>
+              <span class="zombie-cost-tag">$${effectiveCost}</span>
+            </div>
+            <p class="inspector-upgrade-desc">${nextUp.description}</p>
+            <button type="button" class="btn-upgrade-tower" data-action="upgrade" ${canAfford ? '' : 'disabled'}>
+              YÜKSELT ($${effectiveCost})
+            </button>
+          </div>
+        `
+        : `<div class="inspector-max-badge">★ MAKSİMUM SEVİYE (LV 3) ★</div>`;
+
+    hud.inspectorPanel.innerHTML = `
+      <div class="inspector-header">
+        <img class="inspector-thumb" src="${encodeURI(imgPath)}" alt="${u.def.name}">
+        <div class="inspector-title-wrap">
+          <div class="inspector-name">${u.def.name}</div>
+          <span class="inspector-tier-badge">${tierText}</span>
+        </div>
+        <button type="button" class="inspector-close-btn" data-action="close" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="inspector-damage-pill">
+        <span>💥 Toplam Hasar</span>
+        <strong id="inspector-damage-val">${Math.round(u.damageDealt || 0).toLocaleString('tr-TR')}</strong>
+      </div>
+
+      <div>
+        <span class="inspector-section-label">HEDEF ÖNCELİĞİ</span>
+        <div class="priority-group">
+          <button type="button" class="priority-btn ${u.priority === 'first' ? 'priority-btn--active' : ''}" data-priority="first">İlk</button>
+          <button type="button" class="priority-btn ${u.priority === 'strong' ? 'priority-btn--active' : ''}" data-priority="strong">En Güçlü</button>
+          <button type="button" class="priority-btn ${u.priority === 'close' ? 'priority-btn--active' : ''}" data-priority="close">En Yakın</button>
+        </div>
+      </div>
+
+      ${upgradeSectionHtml}
+
+      <button type="button" class="btn-sell-tower" data-action="sell">
+        SAT (+$${refund} • %70 İade)
+      </button>
+    `;
+
+    hud.inspectorPanel.hidden = false;
+  }
+
+  /* =========================================================
+     ÇAĞRILAN BİRİMLER (TARET, TERS ASKER, DÖNER DÜKKANI)
+     ========================================================= */
+  function spawnTurret(owner) {
+    const angle = Math.random() * Math.PI * 2;
+    const tu = Math.max(0.04, Math.min(0.43, owner.u + Math.cos(angle) * 0.036));
+    const tv = Math.max(0.08, Math.min(0.92, owner.v + Math.sin(angle) * 0.055));
+
+    game.summons.push({
+      type: 'turret',
+      side: owner.side,
+      u: tu,
+      v: tv,
+      range: rangeToNorm(6.8),
+      damage: owner.def.ability.turretDamage || 10,
+      attackSpeed: owner.def.ability.turretAttackSpeed || 0.45,
+      cooldown: 0,
+      ttl: owner.def.ability.turretDuration || 30
+    });
+    spawnRingEffect(tu, tv, 0.034, '#fb923c', 0.3);
+  }
+
+  function spawnReverseSoldiers(owner) {
+    const waypoints = getActiveWaypoints(owner.side).slice().reverse();
+    for (let i = 0; i < (owner.def.ability.summonCount || 2); i += 1) {
+      const start = waypoints[0];
+      game.summons.push({
+        type: 'marcher',
+        side: owner.side,
+        waypoints,
+        wpIndex: 1,
+        u: start.u + (i === 0 ? -0.008 : 0.008),
+        v: start.v,
+        speed: 0.095,
+        range: rangeToNorm(4.2),
+        damage: owner.def.ability.summonDamage || 12,
+        attackSpeed: owner.def.ability.summonAttackSpeed || 0.5,
+        cooldown: 0,
+        ttl: owner.def.ability.summonLifetime || 8
+      });
+    }
+  }
+
+  function spawnDonerShop(u, v) {
+    game.summons.push({
+      type: 'doner_shop',
+      side: 'player',
+      u,
+      v,
+      incomePerSec: 50,
+      incomeAcc: 0,
+      ttl: 90
+    });
+    spawnRingEffect(u, v, 0.055, '#84cc16', 0.5);
+  }
+
+  /* =========================================================
+     KAHRAMAN YETENEKLERİ
+     ========================================================= */
+  function activateHeroAbility(choiceKey = null, targetArg = null) {
+    const heroUnit = game.playerHeroUnit;
+    if (!heroUnit || game.over) return;
+    const hero = heroUnit.def;
+    const ab = hero.ability;
+    if (!ab || ab.kind !== 'active' || game.heroAbilityCd > 0) return;
+
+    if (ab.choice && !choiceKey) {
+      openAbilityChoicePopup(hero);
+      return;
+    }
+
+    if (ab.targetType === 'single_zombie' && !targetArg) {
+      game.targetingMode = 'bazrcan_snipe';
+      game.selectedCard = null;
+      if (canvas) canvas.style.cursor = 'crosshair';
+      setHint('TEK MERMİ İNFAZ: Nişangahı zombinin üstüne getirip tıkla! (İptal: ESC / Sağ Tık)');
+      return;
+    }
+
+    if (ab.targetType === 'map_point' && !targetArg) {
+      game.targetingMode = 'samet_doner';
+      game.selectedCard = null;
+      if (canvas) canvas.style.cursor = 'crosshair';
+      setHint('DÖNER DÜKKANI: Sol cephede yeşil çimenliğe tıkla! (İptal: ESC / Sağ Tık)');
+      return;
+    }
+
+    if (hero.id === 'hero-agir-komutan-durukan') {
+      playSfx('durukan_shout');
+      playSfx('ability_buff');
+      game.globalBuffs.playerSpeedBonus = 0.25;
+      game.globalBuffs.playerSpeedTimer = ab.duration;
+      game.globalBuffs.botSpeedPenalty = 0.25;
+      game.globalBuffs.botSpeedPenaltyTimer = ab.duration;
+      if (game.isOnline && window.OnlineRoom) window.OnlineRoom.sendEvent({ type: 'ability_durukan' });
+      // Arka arkaya 3 kalın altın-kırmızı ses dalgası halkası + ekran sarsıntısı
+      triggerScreenShake(0.28, 7);
+      spawnRingEffect(heroUnit.u, heroUnit.v, 0.24, '#fbbf24', 0.72);
+      spawnRingEffect(heroUnit.u, heroUnit.v, 0.18, '#ef4444', 0.56);
+      spawnRingEffect(heroUnit.u, heroUnit.v, 0.12, '#f59e0b', 0.40);
+      notify('Savaş Narası! Dostlara +%25 hız, rakibe -%25 hız (8 sn).');
+    } else if (hero.id === 'hero-arhan-hoca') {
+      playSfx('arhan_protein');
+      // Devasa (4.5x) yumruk (punch_effect.png) yukarıdan haritanın ortasına iner ve yere çarpar!
+      spawnGiantSlam(0.24, 0.50, PUNCH_EFFECT_PATH, 240, () => {
+        triggerScreenShake(0.42, 14);
+        spawnRingEffect(0.24, 0.50, 0.28, '#38bdf8', 0.65);
+        spawnRingEffect(0.24, 0.50, 0.18, '#ffffff', 0.45);
+        spawnSmokeBurst(0.24, 0.48, '#e0f2fe', 16, 0.10);
+        spawnSmokeBurst(0.24, 0.52, '#38bdf8', 14, 0.11);
+        game.zombies.forEach((z) => {
+          if (!z.dead && z.side === 'player') {
+            damageZombie(z, Math.max(1, z.hp * ab.currentHpPercentDamage), { sourceUnit: heroUnit, armorPierce: true });
+          }
+        });
+      });
+      notify('Protein Tozu Kutusu! Devasa yumruk iniyor — tüm zombilerin canı %30 azaldı!');
+    } else if (hero.id === 'hero-bazrcan' && targetArg) {
+      playSfx('bazrcan_snipe');
+      // Harita dışından (köşe dışından) kalın parlak kırmızı lazer ışını + patlama + screen shake!
+      const offOriginU = targetArg.u < 0.25 ? -0.05 : 1.05;
+      const offOriginV = -0.06;
+      spawnOffmapLaser(offOriginU, offOriginV, targetArg.u, targetArg.v, '#ef4444', 0.38);
+      spawnRingEffect(targetArg.u, targetArg.v, 0.068, '#ef4444', 0.45);
+      spawnSmokeBurst(targetArg.u, targetArg.v, '#ef4444', 12, 0.055);
+      triggerScreenShake(0.35, 11);
+      heroUnit.damageDealt = (heroUnit.damageDealt || 0) + targetArg.hp + (targetArg.shieldHp || 0);
+      heroUnit.kills = (heroUnit.kills || 0) + 1;
+      killZombie(targetArg);
+      notify('Harita Dışı Nişancı Desteği! Hedef tek lazerle yok edildi!');
+    } else if (hero.id === 'hero-kumarbaz-cekmen') {
+      playSfx('ability_buff');
+      game.globalBuffs.botEcoDebuffTimer = ab.duration;
+      if (game.isOnline && window.OnlineRoom) window.OnlineRoom.sendEvent({ type: 'ability_cekmen' });
+      // 10 adet poker_card.png yelpaze gibi dönerek fırlar + altın kıvılcımlar!
+      for (let k = 0; k < 10; k += 1) {
+        const ang = (Math.PI * 2 * k) / 10;
+        const destU = heroUnit.u + Math.cos(ang) * 0.22;
+        const destV = heroUnit.v + Math.sin(ang) * 0.26;
+        spawnSpinningSpriteProjectile(heroUnit.u, heroUnit.v, destU, destV, POKER_CARD_PATH, 32, 26, 0.55);
+      }
+      spawnSmokeBurst(heroUnit.u, heroUnit.v, '#facc15', 14, 0.07);
+      spawnRingEffect(0.75, 0.5, 0.22, '#a855f7', 0.6);
+      notify('Eco Sabotajı! Rakibin Eco geliri 25 sn %50 düştü.');
+    } else if (hero.id === 'hero-pasta-mirik') {
+      if (choiceKey === 'heal') {
+        playSfx('ability_buff');
+        game.playerHp += ab.healSelf;
+        syncOnlineMyState();
+        spawnHeroPopVfx(heroUnit.u, heroUnit.v - 0.04, TOXIC_CAKE_PATH, 84, 0.65);
+        spawnSmokeBurst(heroUnit.u, heroUnit.v, '#22c55e', 10, 0.05);
+        notify('+5 Üs Canı kazandın!');
+      } else if (choiceKey === 'damage') {
+        if (game.botHp < 75) {
+          notify('Rakibin canı %50\'nin altında, hasar seçeneği kullanılamaz!', 'warn');
+          return;
+        }
+        playSfx('explosion');
+        // Rakip yoluna devasa toxic_cake.png düşer + yeşil zehir sıçraması + hafif ekran sarsıntısı
+        spawnGiantSlam(0.76, 0.52, TOXIC_CAKE_PATH, 165, () => {
+          triggerScreenShake(0.24, 6);
+          spawnRingEffect(0.76, 0.52, 0.14, '#22c55e', 0.55);
+          spawnSmokeBurst(0.76, 0.52, '#84cc16', 14, 0.08);
+        });
+        if (game.isOnline && window.OnlineRoom) {
+          window.OnlineRoom.sendEvent({ type: 'ability_mirik_dmg' });
+        } else {
+          game.botHp = Math.max(0, game.botHp - ab.damageEnemy);
+          checkGameOver();
+        }
+        notify('Rakip üsse devasa Zehirli Pasta düştü (-5 Can)!');
+      }
+    } else if (hero.id === 'hero-teknoloji-uzmani-dodi') {
+      if (choiceKey === 'buff_ally') {
+        playSfx('ability_buff');
+        const allies = game.units.filter((u) => u.side === 'player' && !u.isHero);
+        const target = allies[0] || heroUnit;
+        target.tempSpeedMult = ab.allyAttackSpeedMultiplier;
+        target.tempSpeedTimer = ab.allyDuration;
+        // Neon yeşil hologram tarama halkası + white_glue.png sıçrama efekti
+        spawnHoloScan(target.u, target.v, '#22c55e', 0.7);
+        spawnHeroPopVfx(target.u, target.v - 0.03, WHITE_GLUE_PATH, 68, 0.55);
+        spawnSmokeBurst(target.u, target.v, '#f8fafc', 10, 0.05);
+        notify(`${target.def.name} 10 sn boyunca 3.5× saldırı hızı kazandı!`);
+      } else if (choiceKey === 'debuff_enemy') {
+        const enemies = game.units.filter((u) => u.side === 'bot');
+        if (enemies.length === 0) {
+          notify('Rakip haritada henüz asker yok!', 'warn');
+          return;
+        }
+        playSfx('ability_buff');
+        const target = enemies[0];
+        target.tempSpeedMult = 1 / ab.enemySlowMultiplier;
+        target.tempSpeedTimer = ab.enemyDuration;
+        if (game.isOnline && window.OnlineRoom) window.OnlineRoom.sendEvent({ type: 'ability_dodi_slow' });
+        spawnHoloScan(target.u, target.v, '#ef4444', 0.7);
+        spawnHeroPopVfx(target.u, target.v - 0.03, WHITE_GLUE_PATH, 68, 0.55);
+        spawnSmokeBurst(target.u, target.v, '#f8fafc', 10, 0.05);
+        notify(`Rakip ${target.def.name} 8 sn boyunca 3.5× yavaşlatıldı!`);
+      }
+    } else if (hero.id === 'hero-yiyen-samet' && targetArg) {
+      playSfx('samet_shop');
+      spawnDonerShop(targetArg.u, targetArg.v);
+      // Döner Dükkanı açılırken dönen parlak doner.png efekti + altın hız dalgası
+      for (let k = 0; k < 6; k += 1) {
+        const ang = (Math.PI * 2 * k) / 6;
+        spawnSpinningSpriteProjectile(
+          targetArg.u,
+          targetArg.v,
+          targetArg.u + Math.cos(ang) * 0.14,
+          targetArg.v + Math.sin(ang) * 0.18,
+          DONER_PATH,
+          36,
+          18,
+          0.55
+        );
+      }
+      spawnRingEffect(0.24, 0.5, 0.28, '#fbbf24', 0.65);
+      notify('Döner Dükkanı kuruldu! 90 sn boyunca +$50/sn ve tüm askerlere +%20 hız.');
+    } else if (hero.id === 'hero-korucu-canikli') {
+      // Korucu Canikli: 10 saniyelik Saldırı Helikopteri Desteği!
+      game.summons.push({
+        type: 'helicopter',
+        side: 'player',
+        owner: heroUnit,
+        u: -0.14,
+        v: 0.16,
+        facing: 1,
+        patrolPhase: 0,
+        fireCd: 0,
+        ttl: ab.duration || 10,
+        exiting: false,
+        exitTimer: 1.5
+      });
+      if (AUDIO() && typeof AUDIO().startHelicopterLoop === 'function') {
+        AUDIO().startHelicopterLoop();
+      }
+      triggerScreenShake(0.2, 5);
+      notify('🚁 Helikopter Desteği cepheye girdi! 10 sn boyunca zombileri tarıyor!');
+    }
+
+    // Kahraman seviyesine göre CD indirimi (-1 sn / seviye)
+    game.heroAbilityCd = Math.max(5, ab.cooldown - (game.heroLevel - 1));
+    game.targetingMode = null;
+    if (canvas) canvas.style.cursor = 'default';
+    closeAbilityChoicePopup();
+    setHint('');
+    updateHud();
+  }
+
+  function openAbilityChoicePopup(hero) {
+    if (!hud.choicePopup) return;
+    if (hero.id === 'hero-pasta-mirik') {
+      const canDamageBot = game.botHp >= 75;
+      hud.choicePopup.innerHTML = `
+        <button type="button" class="ability-choice-btn" data-ab-choice="heal">💚 Kendine +5 Can Al</button>
+        <button type="button" class="ability-choice-btn" data-ab-choice="damage" ${canDamageBot ? '' : 'disabled'}>
+          ☠️ Rakibe -5 Can Ver ${canDamageBot ? '' : '(Can < %50)'}
+        </button>
+      `;
+    } else if (hero.id === 'hero-teknoloji-uzmani-dodi') {
+      hud.choicePopup.innerHTML = `
+        <button type="button" class="ability-choice-btn" data-ab-choice="buff_ally">⚡ Dost Askere 3.5× Hız (10 sn)</button>
+        <button type="button" class="ability-choice-btn" data-ab-choice="debuff_enemy">🧊 Rakip Askeri 3.5× Yavaşlat (8 sn)</button>
+      `;
+    }
+    hud.choicePopup.hidden = false;
+  }
+
+  function closeAbilityChoicePopup() {
+    if (hud.choicePopup) hud.choicePopup.hidden = true;
+  }
+
+  function notify(msg, variant = 'success') {
+    if (hudCallbacks && hudCallbacks.onToast) hudCallbacks.onToast(msg, variant);
+  }
+
+  function setHint(text) {
+    if (!hud.hintBanner) return;
+    if (!text) {
+      hud.hintBanner.hidden = true;
+      hud.hintBanner.textContent = '';
+    } else {
+      hud.hintBanner.textContent = text;
+      hud.hintBanner.hidden = false;
+    }
+  }
+
+  /* =========================================================
+     DALGALAR, BOT AI & SAVAŞ DÖNGÜSÜ
+     ========================================================= */
+  function queueNaturalWave(roundNum) {
+    // Bloons TD tarzı aralıklı, tempolu ve kademeli tur dalgaları
+    const wave = [];
+    if (roundNum <= 3) {
+      // İlk 3 tur: sadece normal yürüyen zombiler tek tek / küçük gruplar halinde
+      const count = 4 + roundNum * 2; // Tur 1: 6, Tur 2: 8, Tur 3: 10
+      for (let i = 0; i < count; i += 1) wave.push('walker');
+    } else if (roundNum <= 5) {
+      // Tur 4-5: Hızlı Koşucular oyuna girer
+      const walkers = 6 + roundNum;
+      const sprinters = 2 + (roundNum - 3) * 2;
+      for (let i = 0; i < walkers; i += 1) wave.push('walker');
+      for (let i = 0; i < sprinters; i += 1) wave.push('sprinter');
+    } else if (roundNum <= 7) {
+      // Tur 6-7: Kamuflajlı Zombiler (ve Tur 7'den itibaren Doktor Zombi!)
+      for (let i = 0; i < 8; i += 1) wave.push('walker');
+      for (let i = 0; i < 4; i += 1) wave.push('sprinter');
+      for (let i = 0; i < 3 + (roundNum - 6) * 2; i += 1) wave.push('camo');
+      if (roundNum >= 7) {
+        for (let i = 0; i < 2; i += 1) wave.push('medic');
+      }
+    } else if (roundNum <= 9) {
+      // Tur 8-9: Kalkanlı & Zırhlı (ve Tur 9'dan itibaren Bomba Zombisi!)
+      for (let i = 0; i < 6; i += 1) wave.push('sprinter');
+      for (let i = 0; i < 4; i += 1) wave.push('camo');
+      for (let i = 0; i < 2; i += 1) wave.push('medic');
+      for (let i = 0; i < 2 + (roundNum - 8) * 2; i += 1) wave.push('shield');
+      for (let i = 0; i < 3; i += 1) wave.push('armored');
+      if (roundNum >= 9) {
+        for (let i = 0; i < 2; i += 1) wave.push('bomber');
+      }
+    } else {
+      // Tur 10+: Tüm türler + Tur 15 & Tur 20'de DEV BOSS ZOMBİ!
+      for (let i = 0; i < 6; i += 1) wave.push('sprinter');
+      for (let i = 0; i < 4; i += 1) wave.push('camo');
+      for (let i = 0; i < 3; i += 1) wave.push('medic');
+      for (let i = 0; i < Math.min(5, 2 + Math.floor((roundNum - 9) / 2)); i += 1) wave.push('bomber');
+      for (let i = 0; i < Math.min(6, 2 + Math.floor((roundNum - 8) / 2)); i += 1) wave.push('shield');
+      for (let i = 0; i < Math.min(6, 3 + Math.floor((roundNum - 9) / 2)); i += 1) wave.push('armored');
+      for (let i = 0; i < Math.min(5, 2 + Math.floor((roundNum - 9) / 2)); i += 1) wave.push('toxic');
+      if (roundNum === 15 || roundNum === 20 || (roundNum > 20 && roundNum % 5 === 0)) {
+        wave.push('mega_boss');
+        notify(`⚠️ TUR ${roundNum}: DEV BOSS ZOMBİ SAHAYA ÇIKTI!`, 'warn');
+      } else if (roundNum === 10 || (roundNum > 10 && (roundNum - 10) % 3 === 0)) {
+        wave.push('boss');
+      }
+    }
+
+    // Zombileri bir anda yığmak yerine nefes alan aralıklı zamanlama ile gönder
+    const spacing = Math.max(0.58, 1.18 - roundNum * 0.045);
+    wave.forEach((zId, idx) => {
+      const groupGap = Math.floor(idx / 3) * 0.45;
+      const delay = idx * spacing + groupGap;
+      game.pendingSpawns.push({ delay, zombieId: zId, side: 'player' });
+      game.pendingSpawns.push({ delay, zombieId: zId, side: 'bot' });
+    });
+  }
+
+  function updateBotAI(dt) {
+    game.botDecisionTimer -= dt;
+    if (game.botDecisionTimer > 0) return;
+    game.botDecisionTimer = 2.6;
+
+    const allTowers = TOWERS_DATA();
+    const botTowers = game.units.filter((u) => u.side === 'bot');
+    const spots = getActiveBotSpots();
+
+    if (botTowers.length < spots.length) {
+      const affordable = allTowers.filter((t) => t.cost <= game.botCash && t.id !== 'tower-radar');
+      if (affordable.length > 0 && (botTowers.length < 4 || Math.random() < 0.65)) {
+        const pick = affordable[Math.floor(Math.random() * affordable.length)];
+        const spot = spots[botTowers.length];
+        if (spot) {
+          game.botCash -= pick.cost;
+          placeUnit(pick, false, spot.u, spot.v, 'bot');
+          return;
+        }
+      }
+    }
+
+    const zombies = ZOMBIES_DATA();
+    let sendId = 'walker';
+    if (game.round >= 8 && game.botCash >= 280 && Math.random() < 0.3) sendId = 'shield';
+    else if (game.round >= 6 && game.botCash >= 170 && Math.random() < 0.35) sendId = 'camo';
+    else if (game.round >= 5 && game.botCash >= 220 && Math.random() < 0.3) sendId = 'toxic';
+    else if (game.round >= 4 && game.botCash >= 60 && Math.random() < 0.5) sendId = 'sprinter';
+
+    const zDef = zombies.find((z) => z.id === sendId);
+    if (zDef && game.botCash >= zDef.cost + 120) {
+      game.botCash -= zDef.cost;
+      game.botEco += zDef.eco;
+      spawnZombie(zDef.id, 'player');
+    }
+  }
+
+  function pickTarget(u, effectiveRange, canSeeCamo = true) {
+    let best = null;
+    let bestScore = -Infinity;
+    for (let i = 0; i < game.zombies.length; i += 1) {
+      const z = game.zombies[i];
+      if (z.dead || z.side !== u.side) continue;
+      if (z.isCamo && !canSeeCamo) continue;
+      const dist = normDist(z.u, z.v, u.u, u.v);
+      if (dist > effectiveRange) continue;
+
+      let score = z.progress;
+      if (u.priority === 'strong') score = (z.hp + z.shieldHp) * 1000 + z.progress;
+      else if (u.priority === 'close') score = -dist;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = z;
+      }
+    }
+    return best;
+  }
+
+  function fireTowerAttack(u, target, damageMult, canSeeCamo = true) {
+    const c = u.computed;
+    const isPlayer = u.side === 'player';
+
+    const calcDmg = (z) => {
+      let d = c.damage * damageMult;
+      if (c.armoredBonus && z.id === 'armored') d *= 1 + c.armoredBonus;
+      if (c.bossBonus && z.id === 'boss') d *= 1 + c.bossBonus;
+
+      if (isPlayer) {
+        // Ağır Komutan Durukan Kimyası: Piyadeler zırhlılara +%20 hasar
+        if (u.def.id === 'tower-piyade' && z.id === 'armored' && hasPlayerHeroId('hero-agir-komutan-durukan')) {
+          d *= 1.2;
+        }
+        // Arhan Hoca Kimyası: Pompalılar +%20 hasar
+        if (u.def.id === 'tower-pompali' && hasPlayerHeroId('hero-arhan-hoca')) {
+          d *= 1.2;
+        }
+        // Bazrcan Kimyası: Keskin Nişancılar %20 ihtimalle 2x kritik
+        if (u.def.id === 'tower-keskin' && hasPlayerHeroId('hero-bazrcan') && Math.random() < 0.2) {
+          d *= 2.0;
+          spawnFloatingText(z.u, z.v - 0.04, 'KRİTİK 2x!', '#f97316');
+        }
+        // Kumarbaz Çekmen Kimyası: Piyade & Pompalı %15 ihtimalle 2.5x Jackpot + $5
+        if (
+          (u.def.id === 'tower-piyade' || u.def.id === 'tower-pompali') &&
+          hasPlayerHeroId('hero-kumarbaz-cekmen') &&
+          Math.random() < 0.15
+        ) {
+          d *= 2.5;
+          game.playerCash += 5;
+          spawnFloatingText(z.u, z.v - 0.04, 'JACKPOT +$5', '#c084fc');
+        }
+      }
+      return d;
+    };
+
+    const dmgOpts = {
+      armorPierce: Boolean(c.armorPierce),
+      shieldBonus: c.shieldBonus || 0,
+      sourceUnit: u
+    };
+
+    // PİYADE: Seri Burst Ateş (Lv1: 3'lü, Lv2: 4'lü, Lv3: 8'li) + Sarı Lazer İzli Mermi
+    if (u.def.id === 'tower-piyade' && (c.burstCount || 1) > 1) {
+      const count = c.burstCount;
+      const interval = c.burstInterval || 0.075;
+      for (let i = 0; i < count; i += 1) {
+        game.pendingBursts.push({
+          kind: 'tower_burst',
+          delay: i * interval,
+          unit: u,
+          target,
+          calcDmg,
+          dmgOpts,
+          canSeeCamo,
+          laserColor: c.laserColor || '#fde047',
+          sfx: 'shoot_piyade'
+        });
+      }
+      return;
+    }
+
+    // Squish & geri tepme animasyonu
+    triggerUnitAttackAnim(u, target.u, target.v);
+
+    // Kesin ses eşleştirmesi
+    if (isPlayer) {
+      if (u.def.id === 'tower-piyade') playSfx('shoot_piyade');
+      else if (u.def.id === 'tower-pompali') playSfx('shoot_pompali');
+      else if (u.def.id === 'tower-keskin') playSfx('shoot_sniper');
+      else if (u.def.id === 'tower-havan') playSfx('shoot_havan');
+      else if (u.def.id === 'tower-vss') playSfx('shoot_vss');
+    }
+
+    // HAVAN TOPU: Parabolik (bombeli) mermi yörüngesi (mortar_shell.png) — Kalkan kırar!
+    if (u.def.id === 'tower-havan') {
+      const muzzle = getUnitMuzzleNorm(u);
+      const shots = c.salvo || 1;
+      const aoeRad =
+        isPlayer && hasPlayerHeroId('hero-mekanik-akif') ? c.aoeRadius * 1.25 : c.aoeRadius;
+
+      for (let s = 0; s < shots; s += 1) {
+        const ju = shots > 1 ? (Math.random() - 0.5) * 0.03 : 0;
+        const jv = shots > 1 ? (Math.random() - 0.5) * 0.035 : 0;
+        spawnMortarShell(muzzle.u, muzzle.v, target.u + ju, target.v + jv, {
+          side: u.side,
+          aoeRad,
+          damage: c.damage * damageMult,
+          stunDuration: c.stunDuration || 0,
+          leavePoisonCake: isPlayer && hasPlayerHeroId('hero-pasta-mirik'),
+          sourceUnit: u
+        });
+      }
+      return;
+    }
+
+    // POMPALI, KESKİN NİŞANCI & ÖZEL KUVVET (VSS): Tam namlu ucundan (muzzle) anlık sarı/kırmızı lazer izli mermi
+    const muzzle = getUnitMuzzleNorm(u);
+    const tracerColor = c.laserColor || '#fde047';
+    const tracerWidth = u.def.id === 'tower-keskin' ? (u.level >= 3 ? 3.8 : 3.0) : 2.3;
+    const extraKnockback = isPlayer && u.def.id === 'tower-pompali' && hasPlayerHeroId('hero-arhan-hoca') ? 0.026 : 0;
+
+    if (u.def.id === 'tower-pompali') {
+      const rays = Math.min(5, Math.max(3, Math.round((c.pellets || 5) * 0.6)));
+      for (let r = 0; r < rays; r += 1) {
+        const spreadU = (Math.random() - 0.5) * 0.032;
+        const spreadV = (Math.random() - 0.5) * 0.032;
+        spawnLaserTracer(muzzle.u, muzzle.v, target.u + spreadU, target.v + spreadV, '#fde047', 2.0, 0.07, true);
+      }
+    } else {
+      spawnLaserTracer(
+        muzzle.u,
+        muzzle.v,
+        target.u,
+        target.v,
+        tracerColor,
+        tracerWidth,
+        u.def.id === 'tower-keskin' ? 0.08 : 0.068,
+        true
+      );
+    }
+
+    const tu = target.u;
+    const tv = target.v;
+    if (c.aoeRadius > 0) {
+      game.zombies.forEach((z) => {
+        if (!z.dead && z.side === u.side && normDist(z.u, z.v, tu, tv) <= c.aoeRadius) {
+          damageZombie(z, calcDmg(z), dmgOpts);
+          if (c.burnDuration > 0 && z.shieldHp <= 0) {
+            z.burnTimer = Math.max(z.burnTimer, c.burnDuration);
+            z.burnDps = Math.max(z.burnDps, c.burnDps);
+          }
+          const kb = (c.knockback || 0) + extraKnockback;
+          if (kb > 0 && z.shieldHp <= 0) knockbackZombie(z, kb);
+          if (c.stunDuration > 0) z.stunTimer = Math.max(z.stunTimer, c.stunDuration);
+        }
+      });
+    } else {
+      damageZombie(target, calcDmg(target), dmgOpts);
+      if (c.pierce > 1) {
+        let extra = c.pierce - 1;
+        for (let i = 0; i < game.zombies.length && extra > 0; i += 1) {
+          const other = game.zombies[i];
+          if (!other.dead && other !== target && other.side === u.side) {
+            if (normDist(other.u, other.v, target.u, target.v) <= 0.07) {
+              damageZombie(other, calcDmg(other), dmgOpts);
+              extra -= 1;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function fireHeroAttack(u, target, damageMult) {
+    const ba = u.def.basicAttack;
+    // Kahraman seviye hasar bonusu (+%10 / seviye)
+    const levelMult = 1 + (game.heroLevel - 1) * 0.1;
+    const dmg = ba.damage * damageMult * levelMult;
+
+    // Squish & geri tepme animasyonu (ve yön çevirme)
+    triggerUnitAttackAnim(u, target.u, target.v);
+    const muzzle = getUnitMuzzleNorm(u);
+
+    if (u.def.id === 'hero-arhan-hoca') {
+      // Arhan Hoca: Hedef üzerinde 180ms yönlü yumruk efekti (punch_effect.png)
+      playSfx('shoot_pompali');
+      spawnPunchEffect(muzzle.u, muzzle.v, target.u, target.v);
+      damageZombie(target, dmg, { sourceUnit: u });
+    } else if (u.def.id === 'hero-kumarbaz-cekmen') {
+      // Kumarbaz Çekmen: 80ms aralıklı 3'lü hızlı seri kart atışı (poker_card.png)
+      const count = ba.projectiles || 3;
+      for (let i = 0; i < count; i += 1) {
+        game.pendingBursts.push({
+          delay: i * 0.08,
+          unit: u,
+          target,
+          dmg
+        });
+      }
+    } else if (u.def.id === 'hero-is-adami-mencik') {
+      // İş Adamı Mencik: Havada takla atan evrak çantası (briefcase.png)
+      playSfx('shoot_piyade');
+      spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, BRIEFCASE_PATH, 30, 15, 0.24);
+      damageZombie(target, dmg, { sourceUnit: u });
+    } else if (u.def.id === 'hero-mekanik-akif') {
+      // Mekanik Akif: Havada dönen İngiliz anahtarı (wrench.png)
+      playSfx('shoot_piyade');
+      spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, WRENCH_PATH, 28, 18, 0.22);
+      damageZombie(target, dmg, { sourceUnit: u });
+    } else if (u.def.id === 'hero-yiyen-samet') {
+      // Yiyen Samet: Havada dönen döner (doner.png)
+      playSfx('shoot_piyade');
+      spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, DONER_PATH, 30, 16, 0.22);
+      damageZombie(target, dmg, { sourceUnit: u });
+    } else if (ba.type === 'melee_aoe') {
+      playSfx('durukan_shout');
+      const rad = rangeToNorm(ba.aoeRadius || 3.6);
+      spawnRingEffect(u.u, u.v, rad, '#fbbf24', 0.42);
+      game.zombies.forEach((z) => {
+        if (!z.dead && z.side === u.side && normDist(z.u, z.v, u.u, u.v) <= rad) {
+          damageZombie(z, dmg, { sourceUnit: u });
+        }
+      });
+    } else if (ba.type === 'ranged_ground_dot') {
+      // Pasta Mırık: Zehirli pasta (toxic_cake.png) + yolda yeşil zehirli pasta izi
+      playSfx('shoot_havan');
+      const rad = rangeToNorm(2.2);
+      spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, TOXIC_CAKE_PATH, 28, 12, 0.22);
+      spawnPoisonCakeZone(target.u, target.v, rad);
+      game.zombies.forEach((z) => {
+        if (!z.dead && z.side === u.side && normDist(z.u, z.v, target.u, target.v) <= rad) {
+          damageZombie(z, dmg, { sourceUnit: u });
+          z.slowTimer = Math.max(z.slowTimer, 2.5);
+          z.slowFactor = 1 - (ba.slowPercent || 35) / 100;
+          z.poisonTimer = ba.poisonDuration || 4;
+          z.poisonRate = ba.poisonMaxHpPerSec || 0.04;
+        }
+      });
+    } else if (ba.type === 'ranged_slow') {
+      // Teknoloji Uzmanı Dodi: Beyaz tutkal (white_glue.png) + OVERCLOCK hızlanma pasifi (maks 3.0x)!
+      u.overclockMult = Math.min(3.0, (u.overclockMult || 1.0) + 0.22);
+      u.overclockGrace = 1.6;
+      playSfx('shoot_piyade');
+      spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, WHITE_GLUE_PATH, 26, 14, 0.19);
+      spawnSmokeBurst(target.u, target.v, '#f8fafc', 7, 0.032);
+      spawnRingEffect(target.u, target.v, 0.032, '#ffffff', 0.3);
+      damageZombie(target, dmg, { sourceUnit: u });
+      target.slowTimer = Math.max(target.slowTimer, ba.slowDuration || 2);
+      target.slowFactor = 1 - (ba.slowPercent || 40) / 100;
+    } else if (u.def.id === 'hero-korucu-canikli') {
+      // Korucu Canikli: Uzun menzilli yüksek hasarlı, zırh delici & kamuflaj gören sniper atışı!
+      playSfx('shoot_sniper');
+      spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#facc15', 3.2, 0.08, true);
+      damageZombie(target, dmg, { sourceUnit: u, armorPierce: true });
+    } else {
+      playSfx(u.def.id === 'hero-bazrcan' ? 'shoot_sniper' : 'shoot_piyade');
+      spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#fde047', 2.4, 0.072, true);
+      damageZombie(target, dmg, { sourceUnit: u });
+    }
+  }
+
+  function updateSimulation(dt) {
+    if (!game || game.over || game.paused) return;
+
+    if (game.shakeTimer > 0) game.shakeTimer = Math.max(0, game.shakeTimer - dt);
+
+    if (game.globalBuffs.playerSpeedTimer > 0) {
+      game.globalBuffs.playerSpeedTimer = Math.max(0, game.globalBuffs.playerSpeedTimer - dt);
+      if (game.globalBuffs.playerSpeedTimer === 0) game.globalBuffs.playerSpeedBonus = 0;
+    }
+    if (game.globalBuffs.botSpeedPenaltyTimer > 0) {
+      game.globalBuffs.botSpeedPenaltyTimer = Math.max(0, game.globalBuffs.botSpeedPenaltyTimer - dt);
+      if (game.globalBuffs.botSpeedPenaltyTimer === 0) game.globalBuffs.botSpeedPenalty = 0;
+    }
+    if (game.globalBuffs.botEcoDebuffTimer > 0) {
+      game.globalBuffs.botEcoDebuffTimer = Math.max(0, game.globalBuffs.botEcoDebuffTimer - dt);
+    }
+    if (game.heroAbilityCd > 0) game.heroAbilityCd = Math.max(0, game.heroAbilityCd - dt);
+    if (game.zombieSendCds) {
+      Object.keys(game.zombieSendCds).forEach((k) => {
+        if (game.zombieSendCds[k] > 0) {
+          game.zombieSendCds[k] = Math.max(0, game.zombieSendCds[k] - dt);
+        }
+      });
+    }
+
+    // BTD Battles 2 Boost zamanlayıcıları
+    if (game.boosts.towerActiveTimer > 0) game.boosts.towerActiveTimer = Math.max(0, game.boosts.towerActiveTimer - dt);
+    if (game.boosts.towerCd > 0) game.boosts.towerCd = Math.max(0, game.boosts.towerCd - dt);
+    if (game.boosts.zombieActiveTimer > 0) game.boosts.zombieActiveTimer = Math.max(0, game.boosts.zombieActiveTimer - dt);
+    if (game.boosts.zombieCd > 0) game.boosts.zombieCd = Math.max(0, game.boosts.zombieCd - dt);
+
+    if (game.globalBuffs.playerSpeedPenaltyTimer > 0) {
+      game.globalBuffs.playerSpeedPenaltyTimer = Math.max(0, game.globalBuffs.playerSpeedPenaltyTimer - dt);
+      if (game.globalBuffs.playerSpeedPenaltyTimer === 0) game.globalBuffs.playerSpeedPenalty = 0;
+    }
+    if (game.globalBuffs.playerEcoDebuffTimer > 0) {
+      game.globalBuffs.playerEcoDebuffTimer = Math.max(0, game.globalBuffs.playerEcoDebuffTimer - dt);
+    }
+    if (game.boosts.playerSideZombieBoostTimer > 0) {
+      game.boosts.playerSideZombieBoostTimer = Math.max(0, game.boosts.playerSideZombieBoostTimer - dt);
+    }
+
+    // 6s Eco
+    game.ecoTimer += dt;
+    if (game.ecoTimer >= ECO_INTERVAL) {
+      game.ecoTimer -= ECO_INTERVAL;
+      const myEcoMult = game.globalBuffs.playerEcoDebuffTimer > 0 ? 0.5 : 1.0;
+      game.playerCash += Math.round(game.playerEco * myEcoMult);
+      const botMult = game.globalBuffs.botEcoDebuffTimer > 0 ? 0.5 : 1.0;
+      game.botCash += Math.round(game.botEco * botMult);
+    }
+
+    // 15s Tur
+    game.roundTimer += dt;
+    if (game.roundTimer >= ROUND_INTERVAL) {
+      game.roundTimer -= ROUND_INTERVAL;
+      game.round += 1;
+
+      if (game.playerHeroUnit && game.playerHeroUnit.def.id === 'hero-is-adami-mencik') {
+        const bonus = game.round * 200;
+        game.playerCash += bonus;
+        // Mencik aktif/tur sonu görsel efekti: büyüyen parlak briefcase.png + altın dolar partikülleri
+        spawnHeroPopVfx(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.05, BRIEFCASE_PATH, 78, 0.8);
+        spawnSmokeBurst(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.02, '#facc15', 14, 0.065);
+        spawnFloatingText(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.06, `+$${bonus}!`, '#facc15');
+        notify(`İş Adamı Mencik tur bonusu: +$${bonus}!`);
+      }
+
+      // İş Adamı Mencik Kimyası: Haritadaki her Radar kulesi tur sonunda +$75 verir
+      let radarCash = 0;
+      const mencikSynergy = hasPlayerHeroId('hero-is-adami-mencik');
+      game.units.forEach((u) => {
+        if (u.side === 'player' && !u.isHero && u.def.id === 'tower-radar') {
+          if (u.computed && u.computed.buffAura && u.computed.buffAura.roundCashBonus) {
+            radarCash += u.computed.buffAura.roundCashBonus;
+          }
+          if (mencikSynergy) radarCash += 75;
+        }
+      });
+      if (radarCash > 0) {
+        game.playerCash += radarCash;
+        notify(`Radar tur geliri: +$${radarCash}!`);
+      }
+
+      queueNaturalWave(game.round);
+    }
+
+    // Zehirli Pasta Alanları (Pasta Mırık Kimyası)
+    for (let i = game.groundZones.length - 1; i >= 0; i -= 1) {
+      const gz = game.groundZones[i];
+      gz.ttl -= dt;
+      if (gz.ttl <= 0) {
+        game.groundZones.splice(i, 1);
+        continue;
+      }
+      game.zombies.forEach((z) => {
+        if (!z.dead && z.side === gz.side && normDist(z.u, z.v, gz.u, gz.v) <= gz.radiusNorm) {
+          damageZombie(z, z.maxHp * 0.05 * dt);
+          z.slowTimer = Math.max(z.slowTimer, 0.35);
+          z.slowFactor = Math.min(z.slowFactor, 0.72);
+        }
+      });
+    }
+
+    // Dalga spawn
+    for (let i = game.pendingSpawns.length - 1; i >= 0; i -= 1) {
+      game.pendingSpawns[i].delay -= dt;
+      if (game.pendingSpawns[i].delay <= 0) {
+        const s = game.pendingSpawns[i];
+        spawnZombie(s.zombieId, s.side);
+        game.pendingSpawns.splice(i, 1);
+      }
+    }
+
+    // Zombiler
+    for (let i = game.zombies.length - 1; i >= 0; i -= 1) {
+      const z = game.zombies[i];
+      if (z.dead) {
+        game.zombies.splice(i, 1);
+        continue;
+      }
+
+      if (z.slowTimer > 0) {
+        z.slowTimer -= dt;
+        if (z.slowTimer <= 0) z.slowFactor = 1;
+      }
+      if (z.hasteTimer > 0) {
+        z.hasteTimer -= dt;
+        if (z.hasteTimer <= 0) z.hasteFactor = 1;
+      }
+      if (z.poisonTimer > 0) {
+        z.poisonTimer -= dt;
+        damageZombie(z, z.maxHp * z.poisonRate * dt);
+        if (z.dead) {
+          game.zombies.splice(i, 1);
+          continue;
+        }
+      }
+      if (z.burnTimer > 0) {
+        z.burnTimer -= dt;
+        damageZombie(z, z.burnDps * dt, { silentHit: true });
+        if (z.dead) {
+          game.zombies.splice(i, 1);
+          continue;
+        }
+      }
+      // Alev Makinesi Yanma Etkisi: normal zombide %5/sn, Dev Boss'ta %2/sn maks can (Kalkanı da eritir!)
+      if (z.flameBurnTimer > 0) {
+        z.flameBurnTimer = Math.max(0, z.flameBurnTimer - dt);
+        const isBossUnit = z.id === 'boss' || z.id === 'mega_boss' || Boolean(z.def.isMegaBoss);
+        const pctPerSec = isBossUnit ? 0.02 : 0.05;
+        damageZombie(z, z.maxHp * pctPerSec * dt, {
+          sourceUnit: z.flameBurnSourceUnit,
+          armorPierce: true,
+          silentHit: true
+        });
+        if (z.dead) {
+          game.zombies.splice(i, 1);
+          continue;
+        }
+      }
+      // Doktor Zombi: Her 2 saniyede bir etrafına yeşil iyileştirme halkası yayar (+%10 can)
+      if (z.def.special && z.def.special.type === 'heal_pulse') {
+        z.healPulseTimer -= dt;
+        if (z.healPulseTimer <= 0) {
+          z.healPulseTimer = z.def.special.interval || 2.0;
+          const rad = rangeToNorm(z.def.special.radius || 3.4);
+          const healPct = z.def.special.healPercent || 0.10;
+          spawnRingEffect(z.u, z.v, rad, '#22c55e', 0.48);
+          game.zombies.forEach((other) => {
+            if (!other.dead && other.side === z.side && normDist(other.u, other.v, z.u, z.v) <= rad) {
+              if (other.hp < other.maxHp) {
+                other.hp = Math.min(other.maxHp, other.hp + other.maxHp * healPct);
+              }
+            }
+          });
+        }
+      }
+      if (z.stunTimer > 0) {
+        z.stunTimer -= dt;
+        continue;
+      }
+
+      const wp = z.waypoints[z.wpIndex];
+      if (!wp) {
+        z.dead = true;
+        game.zombies.splice(i, 1);
+        if (z.side === 'player') {
+          game.playerHp = Math.max(0, game.playerHp - z.def.leakDamage);
+          syncOnlineMyState();
+        } else if (!game.isOnline) {
+          game.botHp = Math.max(0, game.botHp - z.def.leakDamage);
+        }
+        checkGameOver();
+        continue;
+      }
+
+      const zombieBoostMult =
+        (z.side === 'bot' && game.boosts.zombieActiveTimer > 0) ||
+        (z.side === 'player' && game.boosts.playerSideZombieBoostTimer > 0)
+          ? 1.35
+          : 1.0;
+      const speed = z.baseSpeed * z.slowFactor * z.hasteFactor * zombieBoostMult;
+      z.walkPhase = (z.walkPhase || 0) + dt * (5.2 + speed * 52);
+      const d = normDist(z.u, z.v, wp.u, wp.v);
+      const step = speed * dt;
+      if (d <= step) {
+        z.u = wp.u;
+        z.v = wp.v;
+        z.wpIndex += 1;
+        z.progress = z.wpIndex;
+      } else {
+        const ratio = step / d;
+        z.u += (wp.u - z.u) * ratio;
+        z.v += (wp.v - z.v) * ratio;
+        z.progress = z.wpIndex - d;
+      }
+    }
+
+    // Birimler (Kimya bonusları, Bazrcan Kalabalık Paniği & Dodi Overclock dahil)
+    const donerActive =
+      hasPlayerHeroId('hero-yiyen-samet') && game.summons.some((s) => s.type === 'doner_shop');
+    const activePlayerZombies = game.zombies.reduce(
+      (acc, z) => (!z.dead && z.side === 'player' ? acc + 1 : acc),
+      0
+    );
+    const bazrcanCrowdBonus =
+      game.playerHeroUnit && game.playerHeroUnit.def.id === 'hero-bazrcan'
+        ? Math.min(0.60, activePlayerZombies * 0.02)
+        : 0;
+
+    // Seri atış (Burst) kuyruğu: Piyade Burst (3/4/8) + Kumarbaz Çekmen 3'lü kart (tam namlu ucundan)
+    for (let i = game.pendingBursts.length - 1; i >= 0; i -= 1) {
+      const b = game.pendingBursts[i];
+      b.delay -= dt;
+      if (b.delay <= 0) {
+        game.pendingBursts.splice(i, 1);
+        if (!game.units.includes(b.unit) || (b.unit.stunTimer || 0) > 0) continue;
+        const canSee = b.kind === 'tower_burst' ? Boolean(b.canSeeCamo) : true;
+        let t = b.target && !b.target.dead ? b.target : pickTarget(b.unit, b.unit.range, canSee);
+        if (!t) continue;
+        triggerUnitAttackAnim(b.unit, t.u, t.v);
+        const muzzle = getUnitMuzzleNorm(b.unit);
+        if (b.kind === 'tower_burst') {
+          if (b.unit.side === 'player') playSfx(b.sfx || 'shoot_piyade');
+          spawnLaserTracer(muzzle.u, muzzle.v, t.u, t.v, b.laserColor || '#fde047', 2.3, 0.068, true);
+          damageZombie(t, b.calcDmg(t), b.dmgOpts || {});
+        } else {
+          playSfx('shoot_piyade');
+          spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, t.u, t.v, POKER_CARD_PATH, 24, 24, 0.19);
+          damageZombie(t, b.dmg, { sourceUnit: b.unit });
+        }
+      }
+    }
+
+    game.units.forEach((u) => {
+      if (u.animTimer > 0) u.animTimer = Math.max(0, u.animTimer - dt);
+      if (u.tempSpeedTimer > 0) {
+        u.tempSpeedTimer -= dt;
+        if (u.tempSpeedTimer <= 0) u.tempSpeedMult = 1;
+      }
+      // Teknoloji Uzmanı Dodi: Overclock (Hızlanma) Pasifi — vurmayı bırakınca kademeli normale döner
+      if (u.isHero && u.def.id === 'hero-teknoloji-uzmani-dodi') {
+        if ((u.overclockGrace || 0) > 0) {
+          u.overclockGrace = Math.max(0, u.overclockGrace - dt);
+        } else if ((u.overclockMult || 1.0) > 1.0) {
+          u.overclockMult = Math.max(1.0, u.overclockMult - 0.55 * dt);
+        }
+      }
+      // Bomba Zombisi sersemletmesi: sersemleyen asker 2 sn ateş edemez
+      if (u.stunTimer > 0) {
+        u.stunTimer = Math.max(0, u.stunTimer - dt);
+        u.flameActive = false;
+        return;
+      }
+
+      if (u.isHero && u.def.ability && u.def.ability.kind === 'passive' && u.def.ability.cooldown > 0) {
+        u.passiveTimer -= dt;
+        if (u.passiveTimer <= 0) {
+          u.passiveTimer = Math.max(5, u.def.ability.cooldown - (game.heroLevel - 1));
+          if (u.def.id === 'hero-komutan-sensel') spawnReverseSoldiers(u);
+          else if (u.def.id === 'hero-mekanik-akif') spawnTurret(u);
+        }
+      }
+
+      const baseDmg = u.isHero ? u.def.basicAttack.damage : u.computed.damage;
+      const baseCd = u.isHero ? u.def.basicAttack.attackSpeed : u.computed.attackSpeed;
+      if (!baseDmg || !baseCd) return;
+
+      let radarSpeed = 0;
+      let radarRange = 0;
+      let radarDmg = 0;
+      let radarGrantsCamo = false;
+      game.units.forEach((other) => {
+        if (other !== u && other.side === u.side && !other.isHero && other.computed && (other.computed.buffAura || other.computed.grantsCamo)) {
+          if (normDist(other.u, other.v, u.u, u.v) <= other.range) {
+            if (other.computed.grantsCamo || other.def.id === 'tower-radar') radarGrantsCamo = true;
+            if (other.computed.buffAura) {
+              radarSpeed = Math.max(radarSpeed, other.computed.buffAura.attackSpeedBonus || 0);
+              radarRange = Math.max(radarRange, other.computed.buffAura.rangeBonus || 0);
+              radarDmg = Math.max(radarDmg, other.computed.buffAura.damageBonus || 0);
+            }
+          }
+        }
+      });
+
+      // Komutan Şensel Kimyası: Kendi menzilindeki tüm dost askerlere +%15 hasar ve +%10 menzil
+      if (
+        u.side === 'player' &&
+        !u.isHero &&
+        game.playerHeroUnit &&
+        game.playerHeroUnit.def.id === 'hero-komutan-sensel' &&
+        normDist(game.playerHeroUnit.u, game.playerHeroUnit.v, u.u, u.v) <= game.playerHeroUnit.range
+      ) {
+        radarDmg += 0.15;
+        radarRange += 0.10;
+      }
+
+      const effectiveRange = u.range * (1 + radarRange);
+      const canSeeCamo = u.isHero || Boolean(u.computed && u.computed.camoDetect) || radarGrantsCamo;
+      let speedMult = u.tempSpeedMult * (1 + radarSpeed);
+
+      if (u.side === 'player') {
+        speedMult *= 1 + game.globalBuffs.playerSpeedBonus;
+        speedMult *= Math.max(0.35, 1 - (game.globalBuffs.playerSpeedPenalty || 0));
+        // ASKER BOOST: 10 sn boyunca tüm askerlere +%40 saldırı hızı
+        if (game.boosts.towerActiveTimer > 0) speedMult *= 1.4;
+        // Bazrcan Ek Pasifi (Kalabalık Paniği): Haritadaki her aktif zombi başına +%2 hız (maks +%60)
+        if (!u.isHero && bazrcanCrowdBonus > 0) {
+          speedMult *= 1 + bazrcanCrowdBonus;
+        }
+        // Dodi Ek Pasifi (Overclock): Kendi saldırı hızı 3.0x'e kadar artar
+        if (u.isHero && u.def.id === 'hero-teknoloji-uzmani-dodi' && (u.overclockMult || 1) > 1) {
+          speedMult *= u.overclockMult;
+        }
+        // Bazrcan Kimyası: Keskin Nişancılar %20 daha hızlı ateş eder
+        if (!u.isHero && u.def.id === 'tower-keskin' && hasPlayerHeroId('hero-bazrcan')) {
+          speedMult *= 1.2;
+        }
+        // Yiyen Samet Kimyası: Döner Dükkanı aktifken tüm askerler +%20 saldırı hızı
+        if (!u.isHero && donerActive) {
+          speedMult *= 1.2;
+        }
+      } else {
+        speedMult *= Math.max(0.35, 1 - game.globalBuffs.botSpeedPenalty);
+      }
+
+      // ALEV MAKİNESİ: Menzilde zombi olduğu sürece kesintisiz alev konisi püskürtür
+      if (!u.isHero && u.computed && u.computed.isFlamethrower) {
+        const target = pickTarget(u, effectiveRange, canSeeCamo);
+        if (!target) {
+          u.flameActive = false;
+          return;
+        }
+        u.flameActive = true;
+        if (Math.abs(target.u - u.u) > 0.002) {
+          u.facing = target.u >= u.u ? 1 : -1;
+        }
+        const muzzle = getUnitMuzzleNorm(u);
+        u.flameAngle = Math.atan2((target.v - muzzle.v) * viewH, (target.u - muzzle.u) * viewW);
+        if (u.side === 'player') playSfx('shoot_flamethrower');
+
+        const halfCone = u.computed.coneHalfAngle || 0.36;
+        game.zombies.forEach((z) => {
+          if (z.dead || z.side !== u.side) return;
+          if (z.isCamo && !canSeeCamo) return;
+          const dist = normDist(z.u, z.v, u.u, u.v);
+          if (dist > effectiveRange * 1.06) return;
+          const ang = Math.atan2((z.v - u.v) * viewH, (z.u - u.u) * viewW);
+          let diff = Math.abs(ang - u.flameAngle);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          if (diff <= halfCone || dist < 0.045) {
+            // Saniyede 1 direkt hasar (kalkanı da eritir!) + 2 sn süren Yanma etkisini sürekli yenile
+            damageZombie(z, 1 * dt, { sourceUnit: u, armorPierce: true, silentHit: true });
+            if (!z.dead) {
+              z.flameBurnTimer = 2.0;
+              z.flameBurnSourceUnit = u;
+            }
+          }
+        });
+        return;
+      }
+
+      u.cooldown -= dt * speedMult;
+      if (u.cooldown > 0) return;
+
+      const target = pickTarget(u, effectiveRange, canSeeCamo);
+      if (!target) return;
+
+      u.cooldown = baseCd;
+      const heliActive =
+        u.side === 'player' &&
+        hasPlayerHeroId('hero-korucu-canikli') &&
+        game.summons.some((s) => s.type === 'helicopter' && !s.exiting);
+      const dmgMult = 1 + radarDmg + (heliActive && !u.isHero ? 0.15 : 0);
+      if (u.isHero) fireHeroAttack(u, target, dmgMult);
+      else fireTowerAttack(u, target, dmgMult, canSeeCamo);
+    });
+
+    // Çağrılan birimler (Taret, Ters Asker, Döner Dükkanı & Korucu Canikli Helikopteri)
+    for (let i = game.summons.length - 1; i >= 0; i -= 1) {
+      const s = game.summons[i];
+      if (s.type === 'helicopter') {
+        if (!s.exiting) {
+          s.ttl -= dt;
+          if (s.ttl <= 0) {
+            s.exiting = true;
+            if (AUDIO() && typeof AUDIO().stopHelicopterLoop === 'function') {
+              AUDIO().stopHelicopterLoop(0.75);
+            }
+          } else {
+            // Zombilerin üzerinde süzül / devriye gez
+            s.patrolPhase = (s.patrolPhase || 0) + dt * 1.4;
+            const liveZ = game.zombies
+              .filter((z) => !z.dead && z.side === s.side)
+              .sort((a, b) => b.progress - a.progress)[0];
+            const goalU = liveZ
+              ? Math.max(0.08, Math.min(0.42, liveZ.u + Math.cos(s.patrolPhase) * 0.04))
+              : 0.24 + Math.cos(s.patrolPhase) * 0.11;
+            const goalV = liveZ
+              ? Math.max(0.14, Math.min(0.82, liveZ.v - 0.07 + Math.sin(s.patrolPhase * 1.3) * 0.04))
+              : 0.48 + Math.sin(s.patrolPhase * 1.2) * 0.18;
+
+            const du = goalU - s.u;
+            const dv = goalV - s.v;
+            if (Math.abs(du) > 0.004) s.facing = du >= 0 ? 1 : -1;
+            const followK = 1 - Math.exp(-3.4 * dt);
+            s.u += du * followK;
+            s.v += dv * followK;
+
+            // Altındaki minigun ile çok seri Zırh Delici tarama!
+            s.fireCd -= dt;
+            if (s.fireCd <= 0 && liveZ) {
+              s.fireCd = 0.11;
+              const muzzleU = s.u + 0.024 * (s.facing || 1);
+              const muzzleV = s.v + 0.016;
+              playSfx('shoot_piyade');
+              spawnLaserTracer(muzzleU, muzzleV, liveZ.u, liveZ.v, '#fde047', 2.4, 0.068, true);
+              damageZombie(liveZ, 16, { sourceUnit: s.owner, armorPierce: true });
+            }
+          }
+        } else {
+          // 10 saniye dolunca haritanın dışına uçup gider
+          s.facing = -1;
+          s.u -= 0.36 * dt;
+          s.v -= 0.18 * dt;
+          s.exitTimer -= dt;
+          if (s.exitTimer <= 0 || s.u < -0.25) {
+            game.summons.splice(i, 1);
+          }
+        }
+        continue;
+      }
+
+      s.ttl -= dt;
+      if (s.ttl <= 0) {
+        game.summons.splice(i, 1);
+        continue;
+      }
+
+      if (s.type === 'doner_shop') {
+        s.incomeAcc += s.incomePerSec * dt;
+        if (s.incomeAcc >= 50) {
+          game.playerCash += 50;
+          s.incomeAcc -= 50;
+          spawnFloatingText(s.u, s.v - 0.05, '+$50', '#4ade80');
+        }
+      } else if (s.type === 'turret') {
+        s.cooldown -= dt;
+        if (s.cooldown <= 0) {
+          const target = game.zombies.find(
+            (z) => !z.dead && z.side === s.side && normDist(z.u, z.v, s.u, s.v) <= s.range
+          );
+          if (target) {
+            s.cooldown = s.attackSpeed;
+            spawnProjectile(s.u, s.v, target.u, target.v, '#fb923c', 0.12, 0);
+            playSfx('shoot_piyade');
+            damageZombie(target, s.damage);
+          }
+        }
+      } else if (s.type === 'marcher') {
+        const wp = s.waypoints[s.wpIndex];
+        if (wp) {
+          const d = normDist(s.u, s.v, wp.u, wp.v);
+          const step = s.speed * dt;
+          if (d <= step) s.wpIndex += 1;
+          else {
+            s.u += (wp.u - s.u) * (step / d);
+            s.v += (wp.v - s.v) * (step / d);
+          }
+        }
+
+        const collided = game.zombies.find(
+          (z) => !z.dead && z.side === s.side && normDist(z.u, z.v, s.u, s.v) < 0.025
+        );
+        if (collided) {
+          damageZombie(collided, s.damage * 2);
+          game.summons.splice(i, 1);
+          continue;
+        }
+
+        s.cooldown -= dt;
+        if (s.cooldown <= 0) {
+          const target = game.zombies.find(
+            (z) => !z.dead && z.side === s.side && normDist(z.u, z.v, s.u, s.v) <= s.range
+          );
+          if (target) {
+            s.cooldown = s.attackSpeed;
+            spawnProjectile(s.u, s.v, target.u, target.v, '#f59e0b', 0.1, 0);
+            playSfx('shoot_piyade');
+            damageZombie(target, s.damage);
+          }
+        }
+      }
+    }
+
+    // Efektler (Parabolik Havan Patlaması, Dev Yumruk/Pasta İnişi & Partiküller dahil)
+    for (let i = game.effects.length - 1; i >= 0; i -= 1) {
+      const e = game.effects[i];
+      e.age += dt;
+      if (e.type === 'particle') {
+        e.u += e.vu * dt;
+        e.v += e.vv * dt;
+      } else if (e.type === 'giant_slam' && !e.impacted && e.age >= e.duration * 0.45) {
+        e.impacted = true;
+        if (typeof e.onImpact === 'function') e.onImpact();
+      }
+      if (e.age >= e.duration) {
+        if (e.type === 'projectile' && e.aoeRadius > 0) {
+          spawnRingEffect(e.toU, e.toV, e.aoeRadius, e.color, 0.28);
+        } else if (e.type === 'mortar_shell' && e.payload) {
+          const p = e.payload;
+          if (p.side === 'player') playSfx('explosion');
+          // Turuncu/sarı patlama halkası + duman partikülleri
+          spawnRingEffect(e.toU, e.toV, p.aoeRad, '#f97316', 0.36);
+          spawnRingEffect(e.toU, e.toV, p.aoeRad * 0.62, '#fde047', 0.25);
+          spawnSmokeBurst(e.toU, e.toV, '#475569', 9, 0.045);
+
+          game.zombies.forEach((z) => {
+            if (!z.dead && z.side === p.side && normDist(z.u, z.v, e.toU, e.toV) <= p.aoeRad) {
+              damageZombie(z, p.damage, { armorPierce: true, sourceUnit: p.sourceUnit });
+              if (p.stunDuration > 0) z.stunTimer = Math.max(z.stunTimer, p.stunDuration);
+            }
+          });
+
+          if (p.leavePoisonCake) {
+            spawnPoisonCakeZone(e.toU, e.toV, p.aoeRad * 0.9);
+          }
+        }
+        game.effects.splice(i, 1);
+      }
+    }
+
+    if (!game.isOnline) {
+      updateBotAI(dt);
+    }
+  }
+
+  function checkGameOver() {
+    if (game.over) return;
+    if (game.playerHp <= 0 || game.botHp <= 0) {
+      game.over = true;
+      const won = game.botHp <= 0;
+      let rewardText = '';
+      if (hudCallbacks && hudCallbacks.onMatchEnd) {
+        rewardText = hudCallbacks.onMatchEnd(won) || '';
+      }
+      if (hud.resultOverlay) {
+        hud.resultTitle.textContent = won ? 'ZAFER!' : 'YENİLGİ!';
+        hud.resultSummary.textContent =
+          (won
+            ? `Rakip üssü ${game.round}. turda yıkıldı! Toplam ${game.zombiesDefeated} zombi yok ettin. `
+            : `Üssün ${game.round}. turda düştü. Toplam ${game.zombiesDefeated} zombi yok ettin. `) + rewardText;
+
+        // MAÇIN YILDIZI (MVP) hesapla
+        const candidates = [
+          ...(game.soldUnitRecords || []),
+          ...game.units
+            .filter((u) => u.side === 'player')
+            .map((u) => ({
+              name: u.def.name,
+              image: u.isHero ? u.def.image : u.computed.image,
+              damageDealt: u.damageDealt || 0,
+              kills: u.kills || 0
+            }))
+        ];
+        candidates.sort((a, b) => b.damageDealt - a.damageDealt);
+        const mvp = candidates[0];
+        if (hud.resultMvpBox && mvp && mvp.damageDealt > 0) {
+          hud.resultMvpImg.src = encodeURI(mvp.image);
+          hud.resultMvpName.textContent = mvp.name;
+          hud.resultMvpStats.textContent = `💥 ${Math.round(mvp.damageDealt).toLocaleString('tr-TR')} Hasar • ☠️ ${mvp.kills} Zombi`;
+          hud.resultMvpBox.hidden = false;
+        } else if (hud.resultMvpBox) {
+          hud.resultMvpBox.hidden = true;
+        }
+
+        hud.resultOverlay.hidden = false;
+      }
+    }
+  }
+
+  /* =========================================================
+     TAM EKRAN CANVAS ÇİZİMİ (%100 VIEWPORT, SIFIR SİYAH BOŞLUK)
+     ========================================================= */
+  function drawSprite(img, cx, cy, heightPx, alpha = 1) {
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const aspect = img.naturalWidth / img.naturalHeight;
+    const w = heightPx * aspect;
+    const h = heightPx;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, cx - w / 2, cy - h + heightPx * 0.12, w, h);
+    ctx.restore();
+  }
+
+  function drawRangeCircle(u, v, rangeNorm, strokeColor, fillColor) {
+    const cx = u * viewW;
+    const cy = v * viewH;
+    const rx = rangeNorm * viewW;
+    const ry = (rangeNorm / 0.58) * viewH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = strokeColor;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderFrame() {
+    if (!ctx || !game) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    // Kamera Zoom / Pan + Ekran Sarsıntısı (Screen Shake) dönüşümü
+    let shakeX = 0;
+    let shakeY = 0;
+    if (game.shakeTimer > 0) {
+      const mag = game.shakeIntensity * (game.shakeTimer / 0.28);
+      shakeX = (Math.random() - 0.5) * mag * 2;
+      shakeY = (Math.random() - 0.5) * mag * 2;
+    }
+
+    ctx.save();
+    ctx.translate(cam.panX + shakeX, cam.panY + shakeY);
+    ctx.scale(cam.zoom, cam.zoom);
+
+    // 1. Tam Ekran Özel Harita (kenarlarda SIFIR siyah boşluk)
+    if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
+      ctx.drawImage(mapImg, 0, 0, viewW, viewH);
+    } else {
+      ctx.fillStyle = '#1b261e';
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    // 1.5 Zehirli Pasta Alanları (Pasta Mırık Kimyası)
+    game.groundZones.forEach((gz) => {
+      drawRangeCircle(
+        gz.u,
+        gz.v,
+        gz.radiusNorm,
+        'rgba(236, 72, 153, 0.85)',
+        'rgba(132, 204, 22, 0.26)'
+      );
+    });
+
+    // 2. Radar auraları & Seçili kule menzil dairesi
+    game.units.forEach((u) => {
+      if (!u.isHero && u.computed && u.computed.buffAura) {
+        const col = u.level >= 3 ? 'rgba(245, 158, 11, 0.55)' : 'rgba(34, 197, 94, 0.45)';
+        const fill = u.level >= 3 ? 'rgba(245, 158, 11, 0.09)' : 'rgba(34, 197, 94, 0.08)';
+        drawRangeCircle(u.u, u.v, u.range, col, fill);
+      }
+    });
+
+    if (game.inspectedUnit) {
+      drawRangeCircle(
+        game.inspectedUnit.u,
+        game.inspectedUnit.v,
+        game.inspectedUnit.range,
+        'rgba(245, 158, 11, 0.92)',
+        'rgba(245, 158, 11, 0.16)'
+      );
+    }
+
+    // 3. Tüm dinamik varlıkları Y (v) eksenine göre sırala (2.5D derinlik)
+    const drawList = [];
+    game.units.forEach((u) => drawList.push({ kind: 'unit', v: u.v, obj: u }));
+    game.zombies.forEach((z) => {
+      if (!z.dead) drawList.push({ kind: 'zombie', v: z.v, obj: z });
+    });
+    game.summons.forEach((s) => drawList.push({ kind: 'summon', v: s.v, obj: s }));
+    drawList.sort((a, b) => a.v - b.v);
+
+    const unitBaseH = Math.max(46, viewH * 0.088);
+    const heroBaseH = Math.max(62, viewH * 0.12);
+    const zombieBaseH = Math.max(40, viewH * 0.075);
+
+    drawList.forEach((item) => {
+      if (item.kind === 'unit') {
+        const u = item.obj;
+        const cx = u.u * viewW;
+        const cy = u.v * viewH;
+        const h = u.isHero ? heroBaseH : unitBaseH;
+
+        // Dairesel yumuşak zemin gölgesi
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, h * 0.34, h * 0.16, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+        ctx.fill();
+        ctx.lineWidth = u === game.inspectedUnit ? 2.5 : 1.5;
+        ctx.strokeStyle = u.isHero
+          ? u.def.accentColor || '#f59e0b'
+          : u.side === 'player'
+            ? u.level === 3
+              ? '#f59e0b'
+              : u.level === 2
+                ? '#38bdf8'
+                : '#22c55e'
+            : '#ef4444';
+        ctx.stroke();
+        ctx.restore();
+
+        const imgPath = u.isHero ? u.def.image : u.computed.image;
+        const primaryImg = getImage(imgPath);
+        const drawImg =
+          primaryImg && primaryImg.complete && primaryImg.naturalWidth > 0
+            ? primaryImg
+            : getImage(u.def.image);
+
+        // Squish (scaleX: 1.15, scaleY: 0.88 -> 120ms) & hafif geri tepme (recoil)
+        let scaleX = 1;
+        let scaleY = 1;
+        let recoilX = 0;
+        let recoilY = 0;
+        if (u.animTimer > 0) {
+          const p = u.animTimer / 0.12;
+          scaleX = 1 + 0.15 * p;
+          scaleY = 1 - 0.12 * p;
+          const kick = 4.5 * Math.sin(p * Math.PI);
+          recoilX = -u.recoilDirU * kick;
+          recoilY = -u.recoilDirV * kick;
+        }
+
+        ctx.save();
+        ctx.translate(cx + recoilX, cy + recoilY);
+        ctx.scale(scaleX * (u.facing || 1), scaleY);
+        // ASKER BOOST aktifken oyuncu askerleri sarı parlar; Dodi Overclock yeşil elektrik parıltısı verir
+        const dodiOverclock = u.isHero && u.def.id === 'hero-teknoloji-uzmani-dodi' ? Math.max(0, (u.overclockMult || 1) - 1) : 0;
+        if (dodiOverclock > 0.08) {
+          ctx.shadowColor = '#22c55e';
+          ctx.shadowBlur = 10 + dodiOverclock * 12;
+        } else if (u.side === 'player' && game.boosts.towerActiveTimer > 0) {
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 18;
+        } else if (!u.isHero && u.level >= 3) {
+          ctx.shadowColor = 'rgba(245, 158, 11, 0.7)';
+          ctx.shadowBlur = 12;
+        }
+        drawSprite(drawImg, 0, 0, h, 1);
+        ctx.restore();
+
+        // Dodi Overclock hız halkası & göstergesi
+        if (dodiOverclock > 0.08) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(74, 222, 128, ${0.35 + dodiOverclock * 0.25})`;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - h * 0.1, h * 0.42, h * 0.2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#4ade80';
+          ctx.fillText(`⚡${(u.overclockMult || 1).toFixed(1)}x`, cx, cy - h - 2);
+          ctx.restore();
+        }
+
+        // ALEV MAKİNESİ: Tam namlu ucundan (muzzle) kesintisiz titreyen alev püskürtme konisi (flame_stream.png)
+        if (!u.isHero && u.computed && u.computed.isFlamethrower && u.flameActive) {
+          const flameImg = getImage(FLAME_STREAM_PATH);
+          if (flameImg && flameImg.complete && flameImg.naturalWidth > 0) {
+            const muzzle = getUnitMuzzleNorm(u);
+            const mx = muzzle.u * viewW;
+            const my = muzzle.v * viewH;
+            const nowMs = performance.now();
+            const flickerLen = 0.92 + Math.sin(nowMs * 0.032 + u.uid) * 0.1;
+            const flickerW = 0.92 + Math.cos(nowMs * 0.027 + u.uid * 2) * 0.12;
+            const coneLen = u.range * viewW * 1.02 * flickerLen;
+            const coneW = coneLen * Math.tan(u.computed.coneHalfAngle || 0.36) * 2.15 * flickerW;
+
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(u.flameAngle);
+            ctx.globalAlpha = 0.9;
+            ctx.drawImage(flameImg, 0, -coneW / 2, coneLen, coneW);
+            ctx.restore();
+          }
+        }
+
+        // Bomba Zombisi sersemletme efekti (dönen yıldız/şok ikonu)
+        if (u.stunTimer > 0) {
+          const tNow = performance.now() * 0.008;
+          ctx.save();
+          ctx.translate(cx, cy - h - 2);
+          for (let k = 0; k < 3; k += 1) {
+            const ang = tNow + (k * Math.PI * 2) / 3;
+            const sx = Math.cos(ang) * 14;
+            const sy = Math.sin(ang) * 5;
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('⚡', sx, sy);
+          }
+          ctx.restore();
+        }
+
+        // Lv2/Lv3 yıldız rozeti
+        if (!u.isHero && u.level > 1) {
+          ctx.save();
+          ctx.font = 'bold 12px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = u.level === 3 ? '#fbbf24' : '#38bdf8';
+          ctx.strokeStyle = '#090d0b';
+          ctx.lineWidth = 3;
+          const label = u.level === 3 ? '★★★' : '★★';
+          ctx.strokeText(label, cx, cy - h + 6);
+          ctx.fillText(label, cx, cy - h + 6);
+          ctx.restore();
+        }
+      } else if (item.kind === 'zombie') {
+        const z = item.obj;
+        const cx = z.u * viewW;
+        const cy = z.v * viewH;
+        const isMegaBoss = z.id === 'mega_boss' || Boolean(z.def.isMegaBoss);
+        const isBoss = z.id === 'boss' || isMegaBoss;
+        const h = isMegaBoss ? zombieBaseH * 2.0 : isBoss ? zombieBaseH * 1.55 : zombieBaseH;
+
+        // Canlı yürüme animasyonu (hafif sağa-sola sallanma + minik adım zıplaması)
+        const wpPhase = z.walkPhase || 0;
+        const wobble = z.stunTimer > 0 ? 0 : Math.sin(wpPhase) * 0.085;
+        const bounceY = z.stunTimer > 0 ? 0 : -Math.abs(Math.sin(wpPhase)) * (isBoss ? 3.5 : 5.2);
+
+        // Gölge
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, h * 0.3, h * 0.14, 0, 0, Math.PI * 2);
+        ctx.fillStyle = z.isCamo ? 'rgba(0, 0, 0, 0.24)' : 'rgba(0, 0, 0, 0.48)';
+        ctx.fill();
+        ctx.restore();
+
+        // ZOMBİ BOOST aktifken boosted zombiler kırmızı parlar; Kamuflajlı zombiler yarı saydam yürür
+        const isRedBoosted =
+          (z.side === 'bot' && game.boosts.zombieActiveTimer > 0) ||
+          (z.side === 'player' && game.boosts.playerSideZombieBoostTimer > 0);
+        const spriteAlpha = z.isCamo ? 0.48 : 1;
+
+        ctx.save();
+        ctx.translate(cx, cy + bounceY);
+        ctx.rotate(wobble);
+        if (isRedBoosted) {
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 16;
+        } else if (z.shieldHp > 0) {
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
+          ctx.shadowBlur = 10;
+        }
+        drawSprite(getImage(z.def.image), 0, 0, h, spriteAlpha);
+        // Yanma Etkisi (burn_effect.png): Alev Makinesi veya Ejderha Nefesi yanması aktifken titreyip parlar
+        if ((z.flameBurnTimer > 0 || z.burnTimer > 0)) {
+          const burnImg = getImage(BURN_EFFECT_PATH);
+          if (burnImg && burnImg.complete && burnImg.naturalWidth > 0) {
+            const bPulse = 0.88 + Math.sin(performance.now() * 0.025 + z.uid) * 0.14;
+            ctx.globalAlpha = 0.88;
+            drawSprite(burnImg, 0, 2, h * 0.92 * bPulse, 0.88);
+          }
+        }
+        ctx.restore();
+
+        // Zombi Can Çubuğu
+        const barW = isBoss ? 56 : 34;
+        const barH = isBoss ? 6 : 4;
+        const bx = cx - barW / 2;
+        const by = cy - h - 4 + bounceY * 0.5;
+        const ratio = Math.max(0, z.hp / z.maxHp);
+
+        ctx.fillStyle = 'rgba(9, 13, 11, 0.85)';
+        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+        ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
+        ctx.fillRect(bx, by, barW * ratio, barH);
+
+        // Kalkanlı Zombi için ayrı mavi/gümüş Kalkan Can Barı (üstte)
+        if (z.shieldHp > 0 && z.maxShieldHp > 0) {
+          const sRatio = Math.max(0, z.shieldHp / z.maxShieldHp);
+          const sby = by - 6;
+          ctx.fillStyle = 'rgba(9, 13, 11, 0.9)';
+          ctx.fillRect(bx - 1, sby - 1, barW + 2, 5);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(bx, sby, barW * sRatio, 3);
+        }
+      } else if (item.kind === 'summon') {
+        const s = item.obj;
+        if (s.type === 'helicopter') return; // Helikopter tüm zemin varlıklarının üstünde uçarak çizilir
+        const cx = s.u * viewW;
+        const cy = s.v * viewH;
+
+        let h = unitBaseH * 0.85;
+        if (s.type === 'doner_shop') h = unitBaseH * 1.28;
+        else if (s.type === 'marcher') h = unitBaseH * 0.84;
+
+        // Yumuşak zemin gölgesi
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, h * 0.34, h * 0.15, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fill();
+        ctx.restore();
+
+        const imgPath = SUMMON_IMAGES[s.type];
+        if (imgPath) {
+          drawSprite(getImage(imgPath), cx, cy, h, 1);
+        }
+      }
+    });
+
+    // 3.5 KORUCU CANİKLİ SALDIRI HELİKOPTERİ (tüm birimlerin üzerinde uçar)
+    game.summons.forEach((s) => {
+      if (s.type !== 'helicopter') return;
+      const cx = s.u * viewW;
+      const bobY = Math.sin(performance.now() * 0.01) * 5;
+      const cy = s.v * viewH + bobY;
+      const heliH = Math.max(88, viewH * 0.165);
+
+      // Yerdeki yüksekten düşen gölge
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 54, heliH * 0.45, heliH * 0.16, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.fill();
+      ctx.restore();
+
+      const heliImg = getImage(HELICOPTER_PATH);
+      if (heliImg && heliImg.complete && heliImg.naturalWidth > 0) {
+        const aspect = heliImg.naturalWidth / heliImg.naturalHeight;
+        const w = heliH * aspect;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s.facing || 1, 1);
+        ctx.shadowColor = 'rgba(16, 185, 129, 0.45)';
+        ctx.shadowBlur = 14;
+        ctx.drawImage(heliImg, -w / 2, -heliH / 2, w, heliH);
+        ctx.restore();
+      }
+    });
+
+    // 4. Mermiler, Namlu Lazer İzleri, Patlama Halkaları ve Süzülen Yazılar (+$50)
+    game.effects.forEach((e) => {
+      const t = Math.min(1, e.age / e.duration);
+      if (e.type === 'laser_tracer') {
+        // Silahın tam namlu ucundan (muzzle offset) hedefe anlık parlak sarı/kırmızı lazer izli mermi
+        let mx = e.fromU * viewW;
+        let my = e.fromV * viewH;
+        const tx = e.toU * viewW;
+        const ty = e.toV * viewH - 18;
+        if (!e.isExactMuzzle) {
+          my -= 24;
+          const dx = tx - mx;
+          const dy = ty - my;
+          const dist = Math.hypot(dx, dy) || 1;
+          const muzzleDist = Math.min(22, dist * 0.35);
+          mx += (dx / dist) * muzzleDist;
+          my += (dy / dist) * muzzleDist;
+        }
+        const alpha = Math.max(0, 1 - t * t);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        // Dış parlak lazer halesi
+        ctx.strokeStyle = e.color;
+        ctx.shadowColor = e.color;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = e.width || 2.6;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // Beyaz-sıcak çekirdek çizgi
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, (e.width || 2.6) * 0.42);
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // Namlu ucu parlaması (muzzle flash)
+        const flashR = (5.5 + (e.width || 2.6) * 0.9) * (1 - t * 0.5);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(mx, my, flashR * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = e.color;
+        ctx.globalAlpha = alpha * 0.72;
+        ctx.beginPath();
+        ctx.arc(mx, my, flashR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (e.type === 'offmap_laser') {
+        // Bazrcan Harita Dışı Kalın Kırmızı Keskin Nişancı Lazer Işını
+        const x1 = e.fromU * viewW;
+        const y1 = e.fromV * viewH;
+        const x2 = e.toU * viewW;
+        const y2 = e.toV * viewH - 20;
+        const alpha = Math.max(0, 1 - t);
+        const beamW = 14 * (1 - t * 0.65);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = e.color || '#ef4444';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 24;
+        ctx.lineWidth = beamW;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, beamW * 0.35);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'giant_slam') {
+        // Arhan Hoca Dev Yumruk / Pasta Mırık Dev Pasta İnişi
+        const dropPhase = Math.min(1, t / 0.45);
+        const easeDrop = dropPhase * dropPhase;
+        const tx = e.toU * viewW;
+        const ty = e.toV * viewH;
+        const curY = -120 + (ty + 120) * easeDrop;
+        const fade = t > 0.55 ? Math.max(0, 1 - (t - 0.55) / 0.45) : 1;
+        const scale = t >= 0.45 ? 1 + 0.16 * Math.sin(((t - 0.45) / 0.55) * Math.PI) : 0.9 + 0.2 * easeDrop;
+        const img = getImage(e.imagePath);
+
+        ctx.save();
+        ctx.translate(tx, curY);
+        ctx.globalAlpha = fade;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const h = e.sizePx * scale;
+          const w = h * (img.naturalWidth / img.naturalHeight);
+          ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        }
+        ctx.restore();
+      } else if (e.type === 'hero_pop_vfx') {
+        // Mencik Evrak Çantası / Dodi Tutkal / Mırık Pasta Büyüyen Parıltı
+        const px = e.u * viewW;
+        const py = e.v * viewH - t * 28;
+        const scale = 0.5 + 0.85 * Math.sin(t * Math.PI * 0.75);
+        const img = getImage(e.imagePath);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.globalAlpha = Math.max(0, 1 - t * t);
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 16;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const h = e.sizePx * scale;
+          const w = h * (img.naturalWidth / img.naturalHeight);
+          ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        }
+        ctx.restore();
+      } else if (e.type === 'holo_scan') {
+        // Teknoloji Uzmanı Dodi: Neon yeşil/kırmızı hologram tarama halkası
+        const cx = e.u * viewW;
+        const cy = e.v * viewH;
+        const r = 18 + t * 52;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - t);
+        ctx.strokeStyle = e.color || '#22c55e';
+        ctx.shadowColor = e.color || '#22c55e';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 16, r, r * 0.55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy - 16 - (t - 0.5) * 44);
+        ctx.lineTo(cx + r, cy - 16 - (t - 0.5) * 44);
+        ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'projectile') {
+        const x1 = e.fromU * viewW;
+        const y1 = e.fromV * viewH - 22;
+        const x2 = e.toU * viewW;
+        const y2 = e.toV * viewH - 14;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+
+        ctx.save();
+        ctx.strokeStyle = e.color;
+        ctx.globalAlpha = (1 - t) * 0.75;
+        ctx.lineWidth = e.aoeRadius > 0 ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(px, py, e.aoeRadius > 0 ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (e.type === 'ring') {
+        const cx = e.u * viewW;
+        const cy = e.v * viewH;
+        const rx = e.radiusNorm * viewW * (0.45 + t * 0.65);
+        const ry = (e.radiusNorm / 0.58) * viewH * (0.45 + t * 0.65);
+        ctx.save();
+        ctx.globalAlpha = (1 - t) * 0.8;
+        ctx.strokeStyle = e.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'mortar_shell') {
+        // Parabolik (bombeli) Havan Mermisi: yükselirken büyür, alçalırken küçülür, uçuş açısına döner
+        const x1 = e.fromU * viewW;
+        const y1 = e.fromV * viewH - 24;
+        const x2 = e.toU * viewW;
+        const y2 = e.toV * viewH - 8;
+        const peakPx = Math.max(85, Math.hypot(x2 - x1, y2 - y1) * 0.42);
+
+        const px = x1 + (x2 - x1) * t;
+        const arcY = 4 * peakPx * t * (1 - t);
+        const py = y1 + (y2 - y1) * t - arcY;
+
+        // Uçuş teğet açısı (türev)
+        const dx = x2 - x1;
+        const dy = y2 - y1 - 4 * peakPx * (1 - 2 * t);
+        const angle = Math.atan2(dy, dx);
+        const scale = 0.72 + 0.72 * Math.sin(t * Math.PI);
+
+        // Yerdeki takip gölgesi
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(px, y1 + (y2 - y1) * t + 8, 12 * (1 - 0.35 * Math.sin(t * Math.PI)), 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+        ctx.fill();
+        ctx.restore();
+
+        const shellImg = getImage(MORTAR_SHELL_PATH);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        if (shellImg && shellImg.complete && shellImg.naturalWidth > 0) {
+          const baseSize = 30 * scale;
+          const aspect = shellImg.naturalWidth / shellImg.naturalHeight;
+          ctx.drawImage(shellImg, (-baseSize * aspect) / 2, -baseSize / 2, baseSize * aspect, baseSize);
+        } else {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(0, 0, 7 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (e.type === 'sprite_projectile') {
+        // Havada dönen özel kahraman mermisi (poker_card.png & briefcase.png)
+        const x1 = e.fromU * viewW;
+        const y1 = e.fromV * viewH - 26;
+        const x2 = e.toU * viewW;
+        const y2 = e.toV * viewH - 16;
+        const px = x1 + (x2 - x1) * t;
+        const arcY = 24 * 4 * t * (1 - t);
+        const py = y1 + (y2 - y1) * t - arcY;
+
+        const img = getImage(e.imagePath);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(e.age * e.spinSpeed);
+        if (img && img.complete && img.naturalWidth > 0) {
+          const aspect = img.naturalWidth / img.naturalHeight;
+          const h = e.sizePx;
+          const w = h * aspect;
+          ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        } else {
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-6, -6, 12, 12);
+        }
+        ctx.restore();
+      } else if (e.type === 'punch_effect') {
+        // Arhan Hoca: 180ms yönlü büyüyüp parlayan yumruk efekti (punch_effect.png)
+        const px = e.u * viewW;
+        const py = e.v * viewH - 22;
+        const scale = 0.55 + 0.85 * Math.sin(t * Math.PI * 0.75);
+        const img = getImage(PUNCH_EFFECT_PATH);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(e.angle);
+        ctx.globalAlpha = Math.max(0, 1 - t * t);
+        if (img && img.complete && img.naturalWidth > 0) {
+          const h = 58 * scale;
+          const w = h * (img.naturalWidth / img.naturalHeight);
+          ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        }
+        ctx.restore();
+      } else if (e.type === 'particle') {
+        ctx.save();
+        ctx.globalAlpha = (1 - t) * 0.72;
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(e.u * viewW, e.v * viewH, e.radius * (0.6 + t * 0.9), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (e.type === 'float_text') {
+        const cx = e.u * viewW;
+        const cy = e.v * viewH - t * 38;
+        ctx.save();
+        ctx.globalAlpha = 1 - t * t;
+        ctx.font = 'bold 16px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(7, 12, 8, 0.92)';
+        ctx.strokeText(e.text, cx, cy);
+        ctx.fillStyle = e.color;
+        ctx.fillText(e.text, cx, cy);
+        ctx.restore();
+      }
+    });
+
+    // 4.5 BAZRCAN HARİTA DIŞI NİŞANCI DESTEĞİ VFX: Köşe dışından kırmızı lazer + dönen sniper_reticle.png
+    if (game.targetingMode === 'bazrcan_snipe' && game.playerHeroUnit && pointerInside && !game.over) {
+      let hovered = null;
+      let minDist = 0.06;
+      game.zombies.forEach((z) => {
+        if (!z.dead && z.side === 'player') {
+          const d = normDist(z.u, z.v, pointerU, pointerV);
+          if (d < minDist) {
+            minDist = d;
+            hovered = z;
+          }
+        }
+      });
+
+      if (hovered) {
+        const offOriginX = (hovered.u < 0.25 ? -0.05 : 1.05) * viewW;
+        const offOriginY = -0.06 * viewH;
+        const zx = hovered.u * viewW;
+        const zy = hovered.v * viewH - 22;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([7, 4]);
+        ctx.beginPath();
+        ctx.moveTo(offOriginX, offOriginY);
+        ctx.lineTo(zx, zy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Zombinin tam üstünde dönen sniper_reticle.png nişangahı
+        ctx.translate(zx, zy);
+        ctx.rotate(performance.now() * 0.004);
+        const reticleImg = getImage(SNIPER_RETICLE_PATH);
+        if (reticleImg && reticleImg.complete && reticleImg.naturalWidth > 0) {
+          const sz = 62;
+          ctx.drawImage(reticleImg, -sz / 2, -sz / 2, sz, sz);
+        } else {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 5. Yerleştirme Hayaleti (Yeşil / Kırmızı Menzil Dairesi + Önizleme Sprite)
+    if (game.selectedCard && pointerInside && !game.over) {
+      const { isHero, def } = game.selectedCard;
+      const valid = isValidPlacement(pointerU, pointerV, 'player');
+      const range = getUnitRangeNorm(def, isHero);
+      drawRangeCircle(
+        pointerU,
+        pointerV,
+        range,
+        valid ? 'rgba(34, 197, 94, 0.95)' : 'rgba(239, 68, 68, 0.95)',
+        valid ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.24)'
+      );
+      drawSprite(getImage(def.image), pointerU * viewW, pointerV * viewH, isHero ? heroBaseH : unitBaseH, 0.82);
+    }
+
+    ctx.restore();
+  }
+
+  /* =========================================================
+     HUD RENDER & GÜNCELLEME
+     ========================================================= */
+  function renderStaticHudCards() {
+    const cardsHtml = [];
+    if (game.selectedHero) {
+      const h = game.selectedHero;
+      cardsHtml.push(`
+        <button type="button" class="unit-dock-card unit-dock-card--hero" data-dock-type="hero" data-dock-id="${h.id}">
+          <span class="unit-dock-tag" id="hero-dock-tag">KAHRAMAN</span>
+          <img class="unit-dock-thumb" src="${encodeURI(h.image)}" alt="${h.name}">
+          <span class="unit-dock-name">${h.name}</span>
+          <span class="unit-dock-cost">$${h.cost}</span>
+        </button>
+      `);
+    }
+
+    game.selectedTowers.forEach((t) => {
+      cardsHtml.push(`
+        <button type="button" class="unit-dock-card" data-dock-type="tower" data-dock-id="${t.id}">
+          <img class="unit-dock-thumb" src="${encodeURI(t.image)}" alt="${t.name}">
+          <span class="unit-dock-name">${t.name}</span>
+          <span class="unit-dock-cost">$${t.cost}</span>
+        </button>
+      `);
+    });
+
+    hud.unitPanel.innerHTML = cardsHtml.join('');
+
+    hud.zombieBar.innerHTML = ZOMBIES_DATA()
+      .map(
+        (z) => `
+        <button type="button" class="zombie-send-btn" data-send-zombie="${z.id}" title="${z.description}">
+          <img class="zombie-send-thumb" src="${encodeURI(z.image)}" alt="${z.name}">
+          <span class="zombie-send-name">${z.name}</span>
+          <span class="zombie-send-meta">
+            <span class="zombie-cost-tag">$${z.cost}</span>
+            <span class="zombie-eco-tag">${z.eco > 0 ? `+${z.eco} Eco` : 'BOSS'}</span>
+          </span>
+        </button>
+      `
+      )
+      .join('');
+  }
+
+  function updateHud() {
+    if (!game) return;
+    hud.playerHp.textContent = Math.ceil(game.playerHp);
+    hud.playerCash.textContent = Math.floor(game.playerCash);
+    hud.playerEco.textContent = `+${Math.round(game.playerEco)}`;
+    hud.ecoFill.style.width = `${Math.min(100, (game.ecoTimer / ECO_INTERVAL) * 100)}%`;
+
+    hud.roundLabel.textContent = `TUR ${game.round}`;
+    hud.roundTimerFill.style.width = `${Math.min(100, (game.roundTimer / ROUND_INTERVAL) * 100)}%`;
+    hud.botHp.textContent = Math.ceil(game.botHp);
+
+    if (hud.speedToggleBtn) {
+      const isFast = game.speedMult === 2;
+      hud.speedToggleBtn.textContent = isFast ? '2x HIZ' : '1x HIZ';
+      hud.speedToggleBtn.classList.toggle('hud-zoom-btn--zoomed', isFast);
+    }
+
+    if (hud.boostTowerBtn) {
+      const b = game.boosts;
+      hud.boostTowerUses.textContent = b.towerUses;
+      if (b.towerActiveTimer > 0) hud.boostTowerCd.textContent = `AKTİF ${Math.ceil(b.towerActiveTimer)}s`;
+      else if (b.towerCd > 0) hud.boostTowerCd.textContent = `${Math.ceil(b.towerCd)}s CD`;
+      else if (b.towerUses <= 0) hud.boostTowerCd.textContent = 'BİTTİ';
+      else hud.boostTowerCd.textContent = 'HAZIR';
+      hud.boostTowerBtn.disabled = game.over || b.towerUses <= 0 || b.towerCd > 0 || b.towerActiveTimer > 0;
+    }
+
+    if (hud.boostZombieBtn) {
+      const b = game.boosts;
+      hud.boostZombieUses.textContent = b.zombieUses;
+      if (b.zombieActiveTimer > 0) hud.boostZombieCd.textContent = `AKTİF ${Math.ceil(b.zombieActiveTimer)}s`;
+      else if (b.zombieCd > 0) hud.boostZombieCd.textContent = `${Math.ceil(b.zombieCd)}s CD`;
+      else if (b.zombieUses <= 0) hud.boostZombieCd.textContent = 'BİTTİ';
+      else hud.boostZombieCd.textContent = 'HAZIR';
+      hud.boostZombieBtn.disabled = game.over || b.zombieUses <= 0 || b.zombieCd > 0 || b.zombieActiveTimer > 0;
+    }
+
+    if (hud.zoomResetBtn) {
+      const isZoomed = cam.targetZoom > 1.02;
+      hud.zoomResetBtn.textContent = isZoomed ? `${cam.targetZoom.toFixed(1)}x` : '1x';
+      hud.zoomResetBtn.classList.toggle('hud-zoom-btn--zoomed', isZoomed);
+    }
+
+    hud.unitPanel.querySelectorAll('.unit-dock-card').forEach((btn) => {
+      const isHero = btn.dataset.dockType === 'hero';
+      const id = btn.dataset.dockId;
+      const def = isHero ? game.selectedHero : game.selectedTowers.find((t) => t.id === id);
+      if (!def) return;
+
+      const isSelected =
+        game.selectedCard && game.selectedCard.isHero === isHero && game.selectedCard.def.id === id;
+      const isPlacedHero = isHero && Boolean(game.playerHeroUnit);
+      const canAfford = game.playerCash >= def.cost;
+
+      btn.classList.toggle('unit-dock-card--selected', Boolean(isSelected));
+      btn.classList.toggle('unit-dock-card--placed', isPlacedHero);
+      btn.classList.toggle('unit-dock-card--poor', !isPlacedHero && !canAfford);
+      btn.disabled = isPlacedHero;
+
+      if (isHero) {
+        const tag = btn.querySelector('#hero-dock-tag');
+        if (tag) {
+          tag.textContent = isPlacedHero ? 'SAHADA ✓' : 'KAHRAMAN';
+          tag.classList.toggle('unit-dock-tag--placed', isPlacedHero);
+        }
+      }
+    });
+
+    hud.zombieBar.querySelectorAll('.zombie-send-btn').forEach((btn) => {
+      const z = ZOMBIES_DATA().find((item) => item.id === btn.dataset.sendZombie);
+      if (!z) return;
+      const lockedByRound = Boolean(z.minRound && game.round < z.minRound);
+      const cdLeft = (game.zombieSendCds && game.zombieSendCds[z.id]) || 0;
+      btn.disabled = game.over || lockedByRound || cdLeft > 0 || game.playerCash < z.cost;
+
+      const ecoTag = btn.querySelector('.zombie-eco-tag');
+      if (ecoTag) {
+        if (lockedByRound) ecoTag.textContent = `🔒 Tur ${z.minRound}+`;
+        else if (cdLeft > 0) ecoTag.textContent = `⏱ ${Math.ceil(cdLeft)}s`;
+        else ecoTag.textContent = z.eco > 0 ? `+${z.eco} Eco` : 'BOSS';
+      }
+    });
+
+    if (game.inspectedUnit && hud.inspectorPanel && !hud.inspectorPanel.hidden) {
+      const dmgEl = hud.inspectorPanel.querySelector('#inspector-damage-val');
+      if (dmgEl) dmgEl.textContent = Math.round(game.inspectedUnit.damageDealt || 0).toLocaleString('tr-TR');
+      if (!game.inspectedUnit.isHero) {
+        const upBtn = hud.inspectorPanel.querySelector('[data-action="upgrade"]');
+        const nextUp = (game.inspectedUnit.def.upgrades || []).find((u) => u.level === game.inspectedUnit.level + 1);
+        if (upBtn && nextUp) upBtn.disabled = game.playerCash < getEffectiveUpgradeCost(game.inspectedUnit, nextUp);
+      }
+    }
+
+    // DEV BOSS ZOMBİ üst orta büyük can barı
+    if (hud.bossHealthBanner) {
+      const megaBoss =
+        game.zombies.find((z) => !z.dead && z.side === 'player' && (z.id === 'mega_boss' || z.def.isMegaBoss)) ||
+        game.zombies.find((z) => !z.dead && (z.id === 'mega_boss' || z.def.isMegaBoss));
+      if (megaBoss) {
+        const pct = Math.max(0, Math.min(100, (megaBoss.hp / megaBoss.maxHp) * 100));
+        hud.bossHealthFill.style.width = `${pct}%`;
+        hud.bossHealthNums.textContent = `${Math.ceil(megaBoss.hp).toLocaleString('tr-TR')} / ${Math.ceil(megaBoss.maxHp).toLocaleString('tr-TR')}`;
+        hud.bossHealthBanner.hidden = false;
+      } else {
+        hud.bossHealthBanner.hidden = true;
+      }
+    }
+
+    const abBtn = hud.abilityBtn;
+    const hero = game.selectedHero;
+    if (!game.playerHeroUnit || !hero) {
+      abBtn.disabled = true;
+      abBtn.className = 'hud-ability-btn hud-ability-btn--locked';
+      hud.abilityKicker.textContent = 'KAHRAMAN YETENEĞİ';
+      hud.abilityName.textContent = hero ? hero.ability.name : 'Önce Kahramanı Koy';
+      hud.abilityCd.textContent = 'Önce Kahramanı Haritaya Yerleştir';
+    } else if (hero.ability.kind === 'passive') {
+      abBtn.disabled = true;
+      abBtn.className = 'hud-ability-btn hud-ability-btn--passive';
+      hud.abilityKicker.textContent = 'PASİF YETENEK AKTİF';
+      hud.abilityName.textContent = hero.ability.name;
+      hud.abilityCd.textContent =
+        hero.ability.cooldown > 0
+          ? `Sonraki Tetikleme: ${Math.ceil(game.playerHeroUnit.passiveTimer)} sn`
+          : 'Her Tur Sonunda Otomatik Aktif';
+    } else if (game.heroAbilityCd > 0) {
+      abBtn.disabled = true;
+      abBtn.className = 'hud-ability-btn hud-ability-btn--cooldown';
+      hud.abilityKicker.textContent = 'BEKLEME SÜRESİ';
+      hud.abilityName.textContent = hero.ability.name;
+      hud.abilityCd.textContent = `${Math.ceil(game.heroAbilityCd)} sn kaldı`;
+    } else {
+      abBtn.disabled = game.over;
+      abBtn.className = 'hud-ability-btn';
+      hud.abilityKicker.textContent = 'KULLANIMA HAZIR';
+      hud.abilityName.textContent = hero.ability.name;
+      hud.abilityCd.textContent = `AKTİFLEŞTİR (${hero.ability.cooldown}s CD)`;
+    }
+  }
+
+  /* =========================================================
+     FARE & KLAVYE ETKİLEŞİMLERİ
+     ========================================================= */
+  function clientToNorm(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    // Zoom / Pan ters dönüşümü: fare koordinatları haritayla %100 hizalı kalır
+    const worldX = (sx - cam.panX) / cam.zoom;
+    const worldY = (sy - cam.panY) / cam.zoom;
+    return {
+      u: worldX / Math.max(1, viewW),
+      v: worldY / Math.max(1, viewH)
+    };
+  }
+
+  function selectCardForPlacement(isHero, id) {
+    if (!game || game.over) return;
+    closeAbilityChoicePopup();
+    selectUnitForInspection(null);
+    game.targetingMode = null;
+
+    const def = isHero ? game.selectedHero : game.selectedTowers.find((t) => t.id === id);
+    if (!def) return;
+    if (isHero && game.playerHeroUnit) return;
+    if (game.playerCash < def.cost) {
+      notify(`Yetersiz para! ($${def.cost} gerekiyor)`, 'warn');
+      return;
+    }
+
+    if (game.selectedCard && game.selectedCard.isHero === isHero && game.selectedCard.def.id === id) {
+      cancelSelection();
+      return;
+    }
+
+    game.selectedCard = { isHero, def };
+    getImage(def.image);
+    playSfx('ui_click');
+    setHint(`${def.name} ($${def.cost}): Sol cephede yeşil çimenliğe tıkla • İptal: Sağ Tık / ESC`);
+    updateHud();
+  }
+
+  function cancelSelection() {
+    if (!game) return;
+    game.selectedCard = null;
+    game.targetingMode = null;
+    if (canvas) canvas.style.cursor = 'default';
+    closeAbilityChoicePopup();
+    setHint('');
+    updateHud();
+  }
+
+  function bindCanvasEvents() {
+    wheelHandler = (e) => {
+      if (!game) return;
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      const factor = e.deltaY < 0 ? 1.16 : 1 / 1.16;
+      const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.targetZoom * factor));
+      if (Math.abs(newZoom - cam.targetZoom) < 0.001) return;
+
+      // İmlecin altındaki harita noktasını sabit tutarak yakınlaştır/uzaklaştır
+      const worldX = (sx - cam.targetPanX) / cam.targetZoom;
+      const worldY = (sy - cam.targetPanY) / cam.targetZoom;
+
+      cam.targetZoom = newZoom;
+      cam.targetPanX = sx - worldX * newZoom;
+      cam.targetPanY = sy - worldY * newZoom;
+      clampTargetCamera();
+    };
+
+    pointerMoveHandler = (e) => {
+      if (cam.isPanning) {
+        const dx = e.clientX - cam.panStartX;
+        const dy = e.clientY - cam.panStartY;
+        if (Math.hypot(dx, dy) > 4) cam.panMoved = true;
+        cam.targetPanX = cam.panOriginX + dx;
+        cam.targetPanY = cam.panOriginY + dy;
+        clampTargetCamera();
+      }
+      const pos = clientToNorm(e.clientX, e.clientY);
+      pointerU = pos.u;
+      pointerV = pos.v;
+      pointerInside = true;
+    };
+
+    pointerDownHandler = (e) => {
+      if (!game || game.over) return;
+
+      // Sağ tuş, orta tuş veya Boşluk + Sol tık ile haritada kaydırma (Pan)
+      const startPan = e.button === 2 || e.button === 1 || (e.button === 0 && cam.spaceHeld);
+      if (startPan) {
+        cam.isPanning = true;
+        cam.panButton = e.button;
+        cam.panStartX = e.clientX;
+        cam.panStartY = e.clientY;
+        cam.panOriginX = cam.targetPanX;
+        cam.panOriginY = cam.targetPanY;
+        cam.panMoved = false;
+        if (e.button === 1) e.preventDefault();
+        return;
+      }
+
+      if (e.button !== 0) return;
+
+      const { u, v } = clientToNorm(e.clientX, e.clientY);
+
+      // 1. Bazrcan tek zombi infazı
+      if (game.targetingMode === 'bazrcan_snipe') {
+        let closest = null;
+        let minDist = 0.055;
+        game.zombies.forEach((z) => {
+          if (!z.dead && z.side === 'player') {
+            const d = normDist(z.u, z.v, u, v);
+            if (d < minDist) {
+              minDist = d;
+              closest = z;
+            }
+          }
+        });
+        if (closest) activateHeroAbility(null, closest);
+        else {
+          notify('Bir zombinin üzerine tıkla!', 'warn');
+        }
+        return;
+      }
+
+      // 2. Yiyen Samet Döner Dükkanı
+      if (game.targetingMode === 'samet_doner') {
+        if (isValidPlacement(u, v, 'player')) activateHeroAbility(null, { u, v });
+        else {
+          notify('Sol cephede yeşil çimenlik bir alan seç!', 'warn');
+        }
+        return;
+      }
+
+      // 3. Kule / Kahraman yerleştirme
+      if (game.selectedCard) {
+        const { isHero, def } = game.selectedCard;
+        if (!isValidPlacement(u, v, 'player')) {
+          notify('Buraya yerleştirilemez! Sadece sol cephedeki yeşil çimenliğe koyabilirsin.', 'warn');
+          return;
+        }
+        if (game.playerCash < def.cost) {
+          cancelSelection();
+          return;
+        }
+
+        game.playerCash -= def.cost;
+        const placed = placeUnit(def, isHero, u, v, 'player');
+        playSfx('place_tower');
+        if (isHero) notify(`${def.name} sahaya indi! Özel yeteneği aktifleşti.`);
+        cancelSelection();
+        if (!isHero) selectUnitForInspection(placed);
+        return;
+      }
+
+      // 4. Haritadaki mevcut askere tıklama -> Bilgi & Yükseltme Panelini Aç
+      let clicked = null;
+      let minDist = 0.04;
+      for (let i = 0; i < game.units.length; i += 1) {
+        const unit = game.units[i];
+        if (unit.side !== 'player') continue;
+        const d = normDist(unit.u, unit.v, u, v);
+        if (d < minDist) {
+          minDist = d;
+          clicked = unit;
+        }
+      }
+      if (clicked) {
+        playSfx('ui_click');
+        selectUnitForInspection(clicked);
+      } else {
+        selectUnitForInspection(null);
+      }
+    };
+
+    pointerUpHandler = (e) => {
+      if (!cam.isPanning) return;
+      const wasQuickRightClick = cam.panButton === 2 && !cam.panMoved;
+      cam.isPanning = false;
+      cam.panButton = -1;
+      if (wasQuickRightClick) {
+        cancelSelection();
+        selectUnitForInspection(null);
+      }
+    };
+
+    contextMenuHandler = (e) => {
+      e.preventDefault();
+    };
+
+    keyDownHandler = (e) => {
+      if (e.code === 'Space') cam.spaceHeld = true;
+      if (e.key === 'Escape' && game && !game.over) {
+        if (game.selectedCard || game.targetingMode || game.inspectedUnit) {
+          cancelSelection();
+          selectUnitForInspection(null);
+        } else if (game.paused) {
+          if (hudCallbacks && hudCallbacks.onRequestResume) hudCallbacks.onRequestResume();
+        } else {
+          if (hudCallbacks && hudCallbacks.onRequestPause) hudCallbacks.onRequestPause();
+        }
+      }
+    };
+
+    keyUpHandler = (e) => {
+      if (e.code === 'Space') cam.spaceHeld = false;
+    };
+
+    canvas.addEventListener('wheel', wheelHandler, { passive: false });
+    canvas.addEventListener('pointermove', pointerMoveHandler);
+    canvas.addEventListener('pointerdown', pointerDownHandler);
+    window.addEventListener('pointerup', pointerUpHandler);
+    canvas.addEventListener('contextmenu', contextMenuHandler);
+    window.addEventListener('keydown', keyDownHandler);
+    window.addEventListener('keyup', keyUpHandler);
+  }
+
+  function bindHudEvents() {
+    if (hudBound) return;
+    hudBound = true;
+
+    hud.unitPanel.addEventListener('click', (e) => {
+      const btn = e.target.closest('.unit-dock-card');
+      if (!btn || btn.disabled) return;
+      selectCardForPlacement(btn.dataset.dockType === 'hero', btn.dataset.dockId);
+    });
+
+    hud.inspectorPanel.addEventListener('click', (e) => {
+      if (!game || !game.inspectedUnit) return;
+
+      const prioBtn = e.target.closest('[data-priority]');
+      if (prioBtn) {
+        game.inspectedUnit.priority = prioBtn.dataset.priority;
+        playSfx('ui_click');
+        renderInspectorPanel();
+        return;
+      }
+
+      const actionBtn = e.target.closest('[data-action]');
+      if (!actionBtn) return;
+      const action = actionBtn.dataset.action;
+
+      if (action === 'close') {
+        playSfx('ui_click');
+        selectUnitForInspection(null);
+      } else if (action === 'upgrade') {
+        upgradeUnit(game.inspectedUnit);
+      } else if (action === 'sell') {
+        sellUnit(game.inspectedUnit);
+      }
+    });
+
+    hud.zombieBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.zombie-send-btn');
+      if (!btn || btn.disabled || !game || game.over || game.paused) return;
+      const zDef = ZOMBIES_DATA().find((z) => z.id === btn.dataset.sendZombie);
+      if (!zDef || game.playerCash < zDef.cost) return;
+      if (zDef.minRound && game.round < zDef.minRound) return;
+      if (game.zombieSendCds && (game.zombieSendCds[zDef.id] || 0) > 0) return;
+
+      game.playerCash -= zDef.cost;
+      game.playerEco += zDef.eco;
+      if (zDef.sendCooldown) {
+        game.zombieSendCds[zDef.id] = zDef.sendCooldown;
+      }
+      spawnZombie(zDef.id, 'bot');
+      if (game.isOnline && window.OnlineRoom) {
+        window.OnlineRoom.sendEvent({ type: 'send_zombie', zombieId: zDef.id });
+      }
+      playSfx('ui_click');
+      updateHud();
+    });
+
+    hud.abilityBtn.addEventListener('click', () => activateHeroAbility());
+
+    hud.choicePopup.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ab-choice]');
+      if (!btn || btn.disabled) return;
+      activateHeroAbility(btn.dataset.abChoice);
+    });
+
+    if (hud.zoomResetBtn) {
+      hud.zoomResetBtn.addEventListener('click', () => {
+        playSfx('ui_click');
+        resetCamera(false);
+      });
+    }
+
+    if (hud.speedToggleBtn) {
+      hud.speedToggleBtn.addEventListener('click', () => {
+        if (!game || game.over || game.isOnline) return;
+        playSfx('ui_click');
+        game.speedMult = game.speedMult === 1 ? 2 : 1;
+        updateHud();
+      });
+    }
+
+    if (hud.boostTowerBtn) {
+      hud.boostTowerBtn.addEventListener('click', () => {
+        if (!game || game.over || game.paused) return;
+        const b = game.boosts;
+        if (b.towerUses <= 0 || b.towerCd > 0 || b.towerActiveTimer > 0) return;
+        b.towerUses -= 1;
+        b.towerActiveTimer = 10.0;
+        b.towerCd = 15.0;
+        playSfx('ability_buff');
+        spawnRingEffect(0.24, 0.5, 0.28, '#facc15', 0.6);
+        notify('⚡ ASKER HIZLANDIRMA! 10 sn tüm askerlere +%40 saldırı hızı!');
+        updateHud();
+      });
+    }
+
+    if (hud.boostZombieBtn) {
+      hud.boostZombieBtn.addEventListener('click', () => {
+        if (!game || game.over || game.paused) return;
+        const b = game.boosts;
+        if (b.zombieUses <= 0 || b.zombieCd > 0 || b.zombieActiveTimer > 0) return;
+        b.zombieUses -= 1;
+        b.zombieActiveTimer = 10.0;
+        b.zombieCd = 15.0;
+        playSfx('ability_buff');
+        if (game.isOnline && window.OnlineRoom) {
+          window.OnlineRoom.sendEvent({ type: 'zombie_boost' });
+        }
+        spawnRingEffect(0.76, 0.5, 0.28, '#ef4444', 0.6);
+        notify('🔥 ZOMBİ HIZLANDIRMA! 10 sn rakibin tüm zombileri +%35 hızlı!');
+        updateHud();
+      });
+    }
+
+    if (hud.tauntToggleBtn && hud.tauntPopup) {
+      hud.tauntToggleBtn.addEventListener('click', () => {
+        playSfx('ui_click');
+        hud.tauntPopup.hidden = !hud.tauntPopup.hidden;
+      });
+
+      hud.tauntPopup.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-taunt-idx]');
+        if (!opt) return;
+        const idx = Number(opt.dataset.tauntIdx);
+        const t = TAUNTS[idx];
+        if (!t) return;
+        playSfx('ui_click');
+        hud.tauntPopup.hidden = true;
+        showTauntBubble(t);
+        if (game && game.isOnline && window.OnlineRoom) {
+          window.OnlineRoom.sendEvent({ type: 'taunt', tauntIdx: idx });
+        }
+      });
+    }
+  }
+
+  function showTauntBubble(taunt) {
+    if (!hud.tauntBubble) return;
+    if (tauntTimerId) clearTimeout(tauntTimerId);
+    hud.tauntBubbleImg.src = encodeURI(taunt.image);
+    hud.tauntBubbleImg.alt = taunt.speaker;
+    hud.tauntBubbleSpeaker.textContent = taunt.speaker;
+    hud.tauntBubbleText.textContent = `"${taunt.text}"`;
+    hud.tauntBubble.hidden = false;
+    tauntTimerId = setTimeout(() => {
+      if (hud.tauntBubble) hud.tauntBubble.hidden = true;
+      tauntTimerId = null;
+    }, 3000);
+  }
+
+  function showOpponentTauntBubble(taunt) {
+    if (!hud.oppTauntBubble) return;
+    if (oppTauntTimerId) clearTimeout(oppTauntTimerId);
+    hud.oppTauntBubbleImg.src = encodeURI(taunt.image);
+    hud.oppTauntBubbleImg.alt = taunt.speaker;
+    hud.oppTauntBubbleSpeaker.textContent = `RAKİP • ${taunt.speaker}`;
+    hud.oppTauntBubbleText.textContent = `"${taunt.text}"`;
+    hud.oppTauntBubble.hidden = false;
+    oppTauntTimerId = setTimeout(() => {
+      if (hud.oppTauntBubble) hud.oppTauntBubble.hidden = true;
+      oppTauntTimerId = null;
+    }, 3000);
+  }
+
+  /* =========================================================
+     BOYUTLANDIRMA, DÖNGÜ, BAŞLATMA & TEMİZLİK
+     ========================================================= */
+  function resizeCanvas() {
+    if (!canvas || !containerEl) return;
+    viewW = containerEl.clientWidth || window.innerWidth;
+    viewH = containerEl.clientHeight || window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    canvas.style.width = `${viewW}px`;
+    canvas.style.height = `${viewH}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clampTargetCamera();
+  }
+
+  function animate(now) {
+    animFrameId = requestAnimationFrame(animate);
+    if (!ctx || !game) return;
+    const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    updateCameraSmooth(rawDt);
+    updateSimulation(rawDt * (game.speedMult || 1));
+    renderFrame();
+    updateHud();
+  }
+
+  function init(container, options = {}) {
+    dispose();
+    cacheHudDom();
+    bindHudEvents();
+
+    activeMap = options.map || MAPS_DATA()[0] || null;
+    loadMapImage();
+    getImage(MORTAR_SHELL_PATH);
+    getImage(POKER_CARD_PATH);
+    getImage(BRIEFCASE_PATH);
+    getImage(PUNCH_EFFECT_PATH);
+    getImage(WRENCH_PATH);
+    getImage(DONER_PATH);
+    getImage(TOXIC_CAKE_PATH);
+    getImage(WHITE_GLUE_PATH);
+    getImage(FLAME_STREAM_PATH);
+    getImage(BURN_EFFECT_PATH);
+    getImage(SNIPER_RETICLE_PATH);
+    getImage(HELICOPTER_PATH);
+    Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
+
+    containerEl = container;
+    containerEl.innerHTML = '';
+    hudCallbacks = options;
+    pointerInside = false;
+    resetCamera(true);
+
+    canvas = document.createElement('canvas');
+    containerEl.appendChild(canvas);
+    ctx = canvas.getContext('2d');
+
+    const isOnline = Boolean(options.onlineMatch);
+    game = {
+      uidCounter: 0,
+      isOnline,
+      onlineMatch: options.onlineMatch || null,
+      selectedHero: options.hero || null,
+      heroLevel: options.heroLevel || 1,
+      selectedTowers: options.towers || [],
+      playerHp: 150,
+      playerCash: 650,
+      playerEco: 250,
+      botHp: 150,
+      botCash: 650,
+      botEco: 250,
+      round: 1,
+      roundTimer: 0,
+      ecoTimer: 0,
+      botDecisionTimer: 2.2,
+      zombiesDefeated: 0,
+      over: false,
+      paused: false,
+      speedMult: 1,
+      boosts: {
+        towerUses: 3,
+        towerCd: 0,
+        towerActiveTimer: 0,
+        zombieUses: 3,
+        zombieCd: 0,
+        zombieActiveTimer: 0,
+        playerSideZombieBoostTimer: 0
+      },
+      shakeTimer: 0,
+      shakeIntensity: 0,
+      selectedCard: null,
+      inspectedUnit: null,
+      targetingMode: null,
+      playerHeroUnit: null,
+      heroAbilityCd: 0,
+      zombieSendCds: {},
+      globalBuffs: {
+        playerSpeedBonus: 0,
+        playerSpeedTimer: 0,
+        playerSpeedPenalty: 0,
+        playerSpeedPenaltyTimer: 0,
+        playerEcoDebuffTimer: 0,
+        botSpeedPenalty: 0,
+        botSpeedPenaltyTimer: 0,
+        botEcoDebuffTimer: 0
+      },
+      units: [],
+      soldUnitRecords: [],
+      zombies: [],
+      summons: [],
+      groundZones: [],
+      effects: [],
+      pendingSpawns: [],
+      pendingBursts: []
+    };
+
+    if (hud.opponentLabel) {
+      hud.opponentLabel.textContent = isOnline
+        ? (options.onlineMatch.opponentUsername || 'RAKİP')
+        : 'BOT';
+    }
+    if (hud.speedToggleBtn) {
+      hud.speedToggleBtn.disabled = isOnline;
+      hud.speedToggleBtn.title = isOnline ? 'Online maçta hız 1x sabittir' : 'Oyun Hızı (1x / 2x)';
+    }
+    if (hud.oppTauntBubble) hud.oppTauntBubble.hidden = true;
+
+    if (isOnline && window.OnlineRoom) {
+      syncOnlineMyState();
+      window.OnlineRoom.startMatchSync({
+        onOpponentEvent: handleOpponentEvent,
+        onOpponentState: (st) => {
+          if (!game || game.over) return;
+          if (typeof st.hp === 'number') {
+            game.botHp = Math.max(0, st.hp);
+            checkGameOver();
+          }
+          if (st.units) {
+            applyOpponentUnitsSnapshot(st.units);
+          }
+        }
+      });
+    }
+
+    if (hud.resultOverlay) hud.resultOverlay.hidden = true;
+    if (hud.inspectorPanel) hud.inspectorPanel.hidden = true;
+    if (hud.tauntPopup) hud.tauntPopup.hidden = true;
+    if (hud.tauntBubble) hud.tauntBubble.hidden = true;
+    closeAbilityChoicePopup();
+    setHint('');
+
+    resizeCanvas();
+    renderStaticHudCards();
+    updateHud();
+    bindCanvasEvents();
+
+    queueNaturalWave(1);
+
+    resizeHandler = () => resizeCanvas();
+    window.addEventListener('resize', resizeHandler);
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => resizeCanvas());
+      resizeObserver.observe(containerEl);
+    }
+
+    lastFrameTime = performance.now();
+    animFrameId = requestAnimationFrame(animate);
+  }
+
+  function dispose() {
+    if (AUDIO() && typeof AUDIO().stopHelicopterLoop === 'function') {
+      AUDIO().stopHelicopterLoop(0.15);
+    }
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+    if (resizeHandler) {
+      window.removeEventListener('resize', resizeHandler);
+      resizeHandler = null;
+    }
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+      resizeObserver = null;
+    }
+    if (keyDownHandler) {
+      window.removeEventListener('keydown', keyDownHandler);
+      keyDownHandler = null;
+    }
+    if (keyUpHandler) {
+      window.removeEventListener('keyup', keyUpHandler);
+      keyUpHandler = null;
+    }
+    if (pointerUpHandler) {
+      window.removeEventListener('pointerup', pointerUpHandler);
+      pointerUpHandler = null;
+    }
+    if (canvas) {
+      if (wheelHandler) canvas.removeEventListener('wheel', wheelHandler);
+      if (pointerMoveHandler) canvas.removeEventListener('pointermove', pointerMoveHandler);
+      if (pointerDownHandler) canvas.removeEventListener('pointerdown', pointerDownHandler);
+      if (contextMenuHandler) canvas.removeEventListener('contextmenu', contextMenuHandler);
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    }
+
+    canvas = null;
+    ctx = null;
+    game = null;
+    containerEl = null;
+  }
+
+  function setPaused(paused) {
+    if (!game) return;
+    game.paused = Boolean(paused);
+    if (!game.paused) {
+      lastFrameTime = performance.now();
+    }
+  }
+
+  window.BattleScene = {
+    init,
+    dispose,
+    setPaused
+  };
+})();
