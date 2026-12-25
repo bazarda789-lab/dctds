@@ -832,6 +832,7 @@
       u,
       v,
       hp: scaledHp,
+      displayHp: scaledHp,
       maxHp: scaledHp,
       shieldHp: scaledShield,
       maxShieldHp: scaledShield,
@@ -1422,6 +1423,7 @@
         <span class="inspector-section-label">HEDEF ÖNCELİĞİ</span>
         <div class="priority-group">
           <button type="button" class="priority-btn ${u.priority === 'first' ? 'priority-btn--active' : ''}" data-priority="first">İlk</button>
+          <button type="button" class="priority-btn ${u.priority === 'last' ? 'priority-btn--active' : ''}" data-priority="last">Son</button>
           <button type="button" class="priority-btn ${u.priority === 'strong' ? 'priority-btn--active' : ''}" data-priority="strong">En Güçlü</button>
           <button type="button" class="priority-btn ${u.priority === 'close' ? 'priority-btn--active' : ''}" data-priority="close">En Yakın</button>
         </div>
@@ -1863,7 +1865,8 @@
       if (dist > effectiveRange) continue;
 
       let score = z.progress;
-      if (u.priority === 'strong') score = (z.hp + z.shieldHp) * 1000 + z.progress;
+      if (u.priority === 'last') score = -z.progress;
+      else if (u.priority === 'strong') score = (z.hp + z.shieldHp) * 1000 + z.progress;
       else if (u.priority === 'close') score = -dist;
 
       if (score > bestScore) {
@@ -1990,6 +1993,11 @@
     } else if (u.def.id === 'tower-ozel-harekat-vsd') {
       const trailCol = u.level >= 3 ? '#38bdf8' : '#a855f7';
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 20, 0.085);
+      // Susturuculu VSD hafif namlu dumanı + atış parçacık izi
+      spawnSmokeBurst(muzzle.u, muzzle.v, 'rgba(226, 232, 240, 0.72)', 3, 0.016);
+      const midU = muzzle.u + (target.u - muzzle.u) * 0.45;
+      const midV = muzzle.v + (target.v - muzzle.v) * 0.45;
+      spawnSmokeBurst(midU, midV, trailCol, 2, 0.012);
     } else {
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_RIFLE_PATH, '#f59e0b', 17, 0.095);
     }
@@ -2121,7 +2129,9 @@
       u.revolverShots = (u.revolverShots || 0) + 1;
       if (u.revolverShots >= magSize) {
         u.reloadTimer = ba.reloadDuration || 2.0;
-        spawnFloatingText(u.u, u.v - 0.06, '🔄 ŞARJÖR (2s)', '#fde047');
+        spawnSmokeBurst(u.u, u.v - 0.03, '#facc15', 10, 0.048);
+        spawnRingEffect(u.u, u.v, 0.045, '#fde047', 0.34);
+        spawnFloatingText(u.u, u.v - 0.06, '🔄 8/8 ŞARJÖR!', '#fde047');
       }
     } else if (u.def.id === 'hero-korucu-canikli') {
       // Korucu Canikli: .50 Cal Ağır Zırh Delici mermi (yüksek delme / pierce + mavi-altın izli!)
@@ -2262,11 +2272,16 @@
               if (!gz.bossShockCds) gz.bossShockCds = {};
               if ((gz.bossShockCds[z.uid] || 0) <= 0) {
                 gz.bossShockCds[z.uid] = 1.0;
+                if (z.shieldHp > 0) z.shieldHp = 0;
                 damageZombie(z, 450, { sourceUnit: gz.owner, armorPierce: true });
-                if (!z.dead) z.stunTimer = Math.max(z.stunTimer, 0.65);
-                spawnRingEffect(z.u, z.v, 0.06, '#38bdf8', 0.35);
-                spawnSmokeBurst(z.u, z.v, '#facc15', 8, 0.045);
-                spawnFloatingText(z.u, z.v - 0.05, '⚡ ŞOK!', '#38bdf8');
+                if (!z.dead) {
+                  z.stunTimer = Math.max(z.stunTimer, 0.5);
+                  z.slowTimer = Math.max(z.slowTimer, 2.0);
+                  z.slowFactor = Math.min(z.slowFactor, 0.70);
+                }
+                spawnRingEffect(z.u, z.v, 0.075, '#38bdf8', 0.42);
+                spawnSmokeBurst(z.u, z.v, '#facc15', 10, 0.05);
+                spawnFloatingText(z.u, z.v - 0.05, '⚡ ŞOK (-%30 HIZ)!', '#38bdf8');
               }
             } else {
               if (gz.owner) {
@@ -2309,6 +2324,12 @@
       }
 
       if (z.hitFlashTimer > 0) z.hitFlashTimer = Math.max(0, z.hitFlashTimer - dt);
+      if (typeof z.displayHp !== 'number') z.displayHp = z.hp;
+      if (z.displayHp > z.hp) {
+        z.displayHp = Math.max(z.hp, z.displayHp - z.maxHp * 1.45 * dt);
+      } else {
+        z.displayHp = z.hp;
+      }
       if (z.slowTimer > 0) {
         z.slowTimer -= dt;
         if (z.slowTimer <= 0) z.slowFactor = 1;
@@ -2473,8 +2494,9 @@
           if (u.side === 'player') {
             game.playerCash += bonus;
             playSfx('buy_sell');
-            spawnRingEffect(u.u, u.v, 0.055, '#facc15', 0.42);
-            spawnFloatingText(u.u, u.v - 0.06, `+$${bonus}!`, '#facc15');
+            spawnRingEffect(u.u, u.v, 0.06, '#facc15', 0.45);
+            spawnSmokeBurst(u.u, u.v - 0.03, '#fde047', 12, 0.055);
+            spawnFloatingText(u.u, u.v - 0.06, `+${bonus} Altın`, '#fde047');
           }
         }
         return;
@@ -2806,13 +2828,32 @@
       }
       if (hud.resultOverlay) {
         hud.resultTitle.textContent = won ? 'ZAFER!' : 'YENİLGİ!';
+        const totalDamage = Math.round(
+          candidates.reduce((sum, c) => sum + (c.damageDealt || 0), 0)
+        );
         const summaryPrefix =
           reason === 'opponent_forfeit'
             ? '🏳️ Rakip maçtan ayrıldı veya bağlantısı koptu! Hükmen ZAFER kazandın! '
             : won
-              ? `Rakip üssü ${game.round}. turda yıkıldı! Toplam ${game.zombiesDefeated} zombi yok ettin. `
-              : `Üssün ${game.round}. turda düştü. Toplam ${game.zombiesDefeated} zombi yok ettin. `;
-        hud.resultSummary.textContent = summaryPrefix + rewardText;
+              ? `Rakip üssü ${game.round}. turda yıkıldı! `
+              : `Üssün ${game.round}. turda düştü. `;
+        hud.resultSummary.innerHTML = `
+          <div>${summaryPrefix}${rewardText}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;font-variant-numeric:tabular-nums;">
+            <div style="padding:6px;border-radius:6px;background:rgba(15,23,19,0.9);border:1px solid rgba(148,163,184,0.25);">
+              <div style="font-size:0.65rem;color:#94a3b8;">TUR</div>
+              <strong style="font-size:0.9rem;color:#f8fafc;">${game.round}</strong>
+            </div>
+            <div style="padding:6px;border-radius:6px;background:rgba(15,23,19,0.9);border:1px solid rgba(148,163,184,0.25);">
+              <div style="font-size:0.65rem;color:#94a3b8;">YOK EDİLEN</div>
+              <strong style="font-size:0.9rem;color:#4ade80;">☠️ ${game.zombiesDefeated}</strong>
+            </div>
+            <div style="padding:6px;border-radius:6px;background:rgba(15,23,19,0.9);border:1px solid rgba(148,163,184,0.25);">
+              <div style="font-size:0.65rem;color:#94a3b8;">TOPLAM HASAR</div>
+              <strong style="font-size:0.9rem;color:#fde047;">💥 ${totalDamage.toLocaleString('tr-TR')}</strong>
+            </div>
+          </div>
+        `;
 
         if (hud.resultMvpBox && mvp && mvp.damageDealt > 0) {
           hud.resultMvpImg.src = encodeURI(mvp.image);
@@ -3264,18 +3305,100 @@
         }
         ctx.restore();
 
-        // SADECE BOSS ZOMBİLERİN CAN BARI GÖRÜNÜR (normal/kalkanlı/doktor/bomba/kamuflajlı zombilerde can barı gizli)
-        if (isBoss) {
-          const barW = isMegaBoss ? 76 : 58;
-          const barH = 7;
-          const bx = cx - barW / 2;
-          const by = cy - h - 6 + bounceY * 0.5;
-          const ratio = Math.max(0, z.hp / z.maxHp);
+        // TÜM ZOMBİLER İÇİN KOMPAKT KALPLİ KIRMIZI SIVI CAN BARI (32x6px normal, Boss'larda büyük)
+        {
+          const barW = isMegaBoss ? 76 : isBoss ? 58 : 32;
+          const barH = isMegaBoss ? 9 : isBoss ? 8 : 6;
+          const heartR = isBoss ? 5.2 : 4.0;
+          const totalW = barW + heartR * 1.4;
+          const bx = cx - totalW / 2 + heartR * 1.15;
+          const by = cy - h - (isBoss ? 8 : 5) + bounceY * 0.45;
+          const ratio = Math.max(0, Math.min(1, z.hp / Math.max(1, z.maxHp)));
+          const trailRatio = Math.max(ratio, Math.min(1, (typeof z.displayHp === 'number' ? z.displayHp : z.hp) / Math.max(1, z.maxHp)));
+          const waveT = performance.now() * 0.008 + z.uid * 1.3;
 
-          ctx.fillStyle = 'rgba(9, 13, 11, 0.92)';
-          ctx.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
-          ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
-          ctx.fillRect(bx, by, barW * ratio, barH);
+          ctx.save();
+          // Kalkanlı Zombide kalkan barı üstte ince mavi çizgi olarak görünür
+          if (z.shieldHp > 0 && z.maxShieldHp > 0) {
+            const sRatio = Math.max(0, Math.min(1, z.shieldHp / z.maxShieldHp));
+            ctx.fillStyle = '#091522';
+            ctx.fillRect(bx - 1, by - 4, barW + 2, 3);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(bx, by - 3.5, barW * sRatio, 2);
+          }
+
+          // Tank gövdesi & ince koyu çerçeve (#1a0505)
+          ctx.fillStyle = 'rgba(26, 5, 5, 0.9)';
+          ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+          // Hasar yendiğinde anlık beyaz/açık kırmızı eksilme izi
+          if (trailRatio > ratio + 0.004) {
+            ctx.fillStyle = 'rgba(254, 202, 202, 0.92)';
+            ctx.fillRect(bx, by, barW * trailRatio, barH);
+          }
+
+          // Dalgalı / akışkan kırmızı sıvı dolgusu (vibrant red fluid)
+          const fillW = barW * ratio;
+          if (fillW > 0.5) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(bx, by, barW, barH);
+            ctx.clip();
+
+            const grad = ctx.createLinearGradient(bx, by, bx, by + barH);
+            grad.addColorStop(0, '#ff6b6b');
+            grad.addColorStop(0.45, '#ef4444');
+            grad.addColorStop(1, '#b91c1c');
+            ctx.fillStyle = grad;
+
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + fillW, by);
+            // Sağ sıvı yüzeyinde akışkan dalga menisküsü
+            const midY = by + barH * 0.5;
+            const waveAmp = ratio < 0.99 ? Math.min(2.2, barH * 0.32) : 0.6;
+            const waveX = Math.sin(waveT) * waveAmp;
+            ctx.quadraticCurveTo(bx + fillW + waveX, midY, bx + fillW, by + barH);
+            ctx.lineTo(bx, by + barH);
+            ctx.closePath();
+            ctx.fill();
+
+            // Üst cam parlama çizgisi
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+            ctx.fillRect(bx, by + 0.6, fillW, Math.max(1, barH * 0.24));
+            ctx.restore();
+          }
+
+          // Dış ince çerçeve
+          ctx.strokeStyle = '#1a0505';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx - 0.5, by - 0.5, barW + 1, barH + 1);
+
+          // Sol tarafta şirin 2D stilize kırmızı sıvılı Kalp (Heart) ikonu
+          const hx = bx - heartR * 0.55;
+          const hy = by + barH * 0.5;
+          const hs = heartR;
+          ctx.beginPath();
+          ctx.moveTo(hx, hy + hs * 0.72);
+          ctx.bezierCurveTo(hx - hs * 1.15, hy + hs * 0.05, hx - hs * 0.95, hy - hs * 0.95, hx, hy - hs * 0.32);
+          ctx.bezierCurveTo(hx + hs * 0.95, hy - hs * 0.95, hx + hs * 1.15, hy + hs * 0.05, hx, hy + hs * 0.72);
+          ctx.closePath();
+          ctx.fillStyle = '#3b0a0a';
+          ctx.fill();
+
+          ctx.save();
+          ctx.clip();
+          const heartFillTop = hy + hs * 0.72 - (hs * 1.65) * ratio;
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(hx - hs * 1.3, heartFillTop, hs * 2.6, hs * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.fillRect(hx - hs * 0.55, hy - hs * 0.42, hs * 0.38, hs * 0.28);
+          ctx.restore();
+
+          ctx.strokeStyle = '#1a0505';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+          ctx.restore();
         }
       } else if (item.kind === 'summon') {
         const s = item.obj;
