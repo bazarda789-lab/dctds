@@ -17,7 +17,8 @@ window.TDData.masteryTitles = {
   'hero-agir-komutan-durukan':  'Zırhlı Tank',
   'hero-teknoloji-uzmani-dodi': 'Oyun Yapımcısı',
   'hero-bazrcan':               'Tetikçi',
-  'hero-komutan-sensel':        'Cephe Mareşali'
+  'hero-komutan-sensel':        'Cephe Mareşali',
+  'hero-ustun-yasam-formu':     'Altın Revolver'
 };
 
 window.TDData.rankFrames = [

@@ -399,5 +399,45 @@ window.TDData.heroes = [
       description: '10 saniye boyunca cepheye saldırı helikopteri çağırır! Minigun ile zombileri seri şekilde tarar ve kalkanları parçalar.'
     },
     stats: { damage: 94, speed: 72, utility: 95 }
+  },
+  {
+    id: 'hero-ustun-yasam-formu',
+    name: 'Üstün Yaşam Formu',
+    codename: 'APEX-12',
+    role: 'Altın Revolver & Tuzakçı',
+    roleTag: '8 Atış / +$120 & Elektrik Tuzağı',
+    cost: 900,
+    accentColor: '#eab308',
+    image: 'heroes/ustun_yasam_formu.png',
+    bio: 'Altın revolveriyle 8 hızlı atış yaptıktan sonra 2 saniye şarjör yeniler ve her döngüde +$120 kazandırır.',
+    chemistry: {
+      title: 'Altın Şarjör',
+      description: 'Sahadayken tüm dost askerler +%8 saldırı hızı kazanır.'
+    },
+    extraPassive: {
+      title: 'Altın Döngü (8 Atış → +$120)',
+      description: '8 atış yaptıktan sonra 2 sn yeniden doldurma yapar ve döngü tamamlandığında oyuncuya +$120 maç parası verir.'
+    },
+    basicAttack: {
+      type: 'ranged_revolver',
+      name: 'Altın Revolver',
+      damage: 26,
+      damageText: '26 (8 Atış)',
+      attackSpeed: 0.68,
+      magSize: 8,
+      reloadDuration: 2.0,
+      reloadGoldBonus: 120,
+      rangeLabel: 'Orta-Uzun Menzil',
+      description: 'Altın revolverle 8 atış yapar, 2 sn yeniden doldurma sonunda +$120 kazandırır.'
+    },
+    ability: {
+      kind: 'active',
+      name: 'Elektrik Tuzağı',
+      cooldown: 60,
+      duration: 8,
+      targetType: 'any_point',
+      description: 'Haritada seçilen noktaya 8 sn aktif kalan Elektrik Tuzağı kurar; temas eden normal/özel zombileri anında yok eder, Bosslara ağır şok hasarı ve kısa sersemletme verir.'
+    },
+    stats: { damage: 88, speed: 84, utility: 98 }
   }
 ];

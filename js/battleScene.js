@@ -31,6 +31,7 @@
   const BURN_EFFECT_PATH = 'projectiles/burn_effect.png';
   const SNIPER_RETICLE_PATH = 'projectiles/sniper_reticle.png';
   const HELICOPTER_PATH = 'projectiles/helicopter.png';
+  const ELECTRIC_TRAP_PATH = 'traps/elektrik_tuzagi.png';
 
   // Her kule ve kahraman için silah namlu ucu (muzzle) offsetleri (sprite yüksekliğine oranlı)
   const MUZZLE_OFFSETS = {
@@ -50,7 +51,8 @@
     'hero-arhan-hoca':           { x: 0.28, y: -0.52 },
     'hero-agir-komutan-durukan': { x: 0.04, y: -0.66 },
     'hero-komutan-sensel':       { x: 0.24, y: -0.52 },
-    'hero-korucu-canikli':       { x: 0.44, y: -0.54 }
+    'hero-korucu-canikli':       { x: 0.44, y: -0.54 },
+    'hero-ustun-yasam-formu':    { x: 0.38, y: -0.52 }
   };
   const SUMMON_IMAGES = {
     turret: 'summons/akif_turret.png',
@@ -1013,6 +1015,8 @@
       facing: side === 'player' ? 1 : -1,
       overclockMult: 1.0,
       overclockGrace: 0,
+      revolverShots: 0,
+      reloadTimer: 0,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -1519,6 +1523,14 @@
       return;
     }
 
+    if (ab.targetType === 'any_point' && !targetArg) {
+      game.targetingMode = 'electric_trap';
+      game.selectedCard = null;
+      if (canvas) canvas.style.cursor = 'crosshair';
+      setHint('⚡ ELEKTRİK TUZAĞI: Sol cephede yol üstüne veya istediğin noktaya tıkla! (İptal: ESC / Sağ Tık)');
+      return;
+    }
+
     if (hero.id === 'hero-agir-komutan-durukan') {
       playSfx('durukan_shout');
       playSfx('ability_buff');
@@ -1675,6 +1687,22 @@
       }
       triggerScreenShake(0.2, 5);
       notify('🚁 Helikopter Desteği cepheye girdi! 10 sn boyunca zombileri tarıyor!');
+    } else if (hero.id === 'hero-ustun-yasam-formu' && targetArg) {
+      // Üstün Yaşam Formu: 8 saniye aktif kalan Elektrik Tuzağı!
+      playSfx('ability_buff');
+      game.groundZones.push({
+        type: 'electric_trap',
+        side: 'player',
+        owner: heroUnit,
+        u: targetArg.u,
+        v: targetArg.v,
+        radiusNorm: 0.054,
+        ttl: ab.duration || 8.0,
+        bossShockCds: {}
+      });
+      spawnRingEffect(targetArg.u, targetArg.v, 0.068, '#38bdf8', 0.48);
+      spawnRingEffect(targetArg.u, targetArg.v, 0.045, '#facc15', 0.35);
+      notify('⚡ Elektrik Tuzağı kuruldu! 8 sn boyunca temas eden zombileri anında yok eder!');
     }
 
     // Kahraman seviyesine + Maç içi seviyesine (her 5 seviyede -1.5s) göre CD indirimi
@@ -2080,6 +2108,17 @@
       damageZombie(target, dmg, { sourceUnit: u });
       target.slowTimer = Math.max(target.slowTimer, ba.slowDuration || 2);
       target.slowFactor = 1 - (ba.slowPercent || 40) / 100;
+    } else if (u.def.id === 'hero-ustun-yasam-formu') {
+      // Üstün Yaşam Formu: Altın Revolver — 8 atıştan sonra 2 sn reload + $120 bonus!
+      playSfx('shoot_sniper');
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_PISTOL_PATH, '#fbbf24', 18, 0.085);
+      damageZombie(target, dmg, { sourceUnit: u });
+      const magSize = ba.magSize || 8;
+      u.revolverShots = (u.revolverShots || 0) + 1;
+      if (u.revolverShots >= magSize) {
+        u.reloadTimer = ba.reloadDuration || 2.0;
+        spawnFloatingText(u.u, u.v - 0.06, '🔄 ŞARJÖR (2s)', '#fde047');
+      }
     } else if (u.def.id === 'hero-korucu-canikli') {
       // Korucu Canikli: .50 Cal Ağır Zırh Delici mermi (yüksek delme / pierce + mavi-altın izli!)
       playSfx('shoot_sniper');
@@ -2197,7 +2236,7 @@
       queueNaturalWave(game.round);
     }
 
-    // Zehirli Pasta Alanları (Pasta Mırık Kimyası)
+    // Zehirli Pasta Alanları & Elektrik Tuzağı (Üstün Yaşam Formu)
     for (let i = game.groundZones.length - 1; i >= 0; i -= 1) {
       const gz = game.groundZones[i];
       gz.ttl -= dt;
@@ -2205,13 +2244,46 @@
         game.groundZones.splice(i, 1);
         continue;
       }
-      game.zombies.forEach((z) => {
-        if (!z.dead && z.side === gz.side && normDist(z.u, z.v, gz.u, gz.v) <= gz.radiusNorm) {
-          damageZombie(z, z.maxHp * 0.05 * dt);
-          z.slowTimer = Math.max(z.slowTimer, 0.35);
-          z.slowFactor = Math.min(z.slowFactor, 0.72);
+      if (gz.type === 'electric_trap') {
+        if (gz.bossShockCds) {
+          Object.keys(gz.bossShockCds).forEach((k) => {
+            if (gz.bossShockCds[k] > 0) gz.bossShockCds[k] = Math.max(0, gz.bossShockCds[k] - dt);
+          });
         }
-      });
+        game.zombies.forEach((z) => {
+          if (z.dead || z.side !== gz.side) return;
+          if (normDist(z.u, z.v, gz.u, gz.v) <= gz.radiusNorm) {
+            const isBossUnit = z.id === 'boss' || z.id === 'mega_boss' || Boolean(z.def.isMegaBoss);
+            if (isBossUnit) {
+              if (!gz.bossShockCds) gz.bossShockCds = {};
+              if ((gz.bossShockCds[z.uid] || 0) <= 0) {
+                gz.bossShockCds[z.uid] = 1.0;
+                damageZombie(z, 450, { sourceUnit: gz.owner, armorPierce: true });
+                if (!z.dead) z.stunTimer = Math.max(z.stunTimer, 0.65);
+                spawnRingEffect(z.u, z.v, 0.06, '#38bdf8', 0.35);
+                spawnSmokeBurst(z.u, z.v, '#facc15', 8, 0.045);
+                spawnFloatingText(z.u, z.v - 0.05, '⚡ ŞOK!', '#38bdf8');
+              }
+            } else {
+              if (gz.owner) {
+                gz.owner.damageDealt = (gz.owner.damageDealt || 0) + z.hp + (z.shieldHp || 0);
+                gz.owner.kills = (gz.owner.kills || 0) + 1;
+              }
+              spawnRingEffect(z.u, z.v, 0.045, '#38bdf8', 0.28);
+              spawnSmokeBurst(z.u, z.v, '#facc15', 6, 0.035);
+              killZombie(z);
+            }
+          }
+        });
+      } else {
+        game.zombies.forEach((z) => {
+          if (!z.dead && z.side === gz.side && normDist(z.u, z.v, gz.u, gz.v) <= gz.radiusNorm) {
+            damageZombie(z, z.maxHp * 0.05 * dt);
+            z.slowTimer = Math.max(z.slowTimer, 0.35);
+            z.slowFactor = Math.min(z.slowFactor, 0.72);
+          }
+        });
+      }
     }
 
     // Dalga spawn
@@ -2387,6 +2459,23 @@
         return;
       }
 
+      // Üstün Yaşam Formu: 8 atıştan sonra 2 sn yeniden doldurma + $120 bonus
+      if (u.isHero && u.def.id === 'hero-ustun-yasam-formu' && u.reloadTimer > 0) {
+        u.reloadTimer -= dt;
+        if (u.reloadTimer <= 0) {
+          u.reloadTimer = 0;
+          u.revolverShots = 0;
+          const bonus = (u.def.basicAttack && u.def.basicAttack.reloadGoldBonus) || 120;
+          if (u.side === 'player') {
+            game.playerCash += bonus;
+            playSfx('buy_sell');
+            spawnRingEffect(u.u, u.v, 0.055, '#facc15', 0.42);
+            spawnFloatingText(u.u, u.v - 0.06, `+$${bonus}!`, '#facc15');
+          }
+        }
+        return;
+      }
+
       if (u.isHero && u.def.ability && u.def.ability.kind === 'passive' && u.def.ability.cooldown > 0) {
         u.passiveTimer -= dt;
         if (u.passiveTimer <= 0) {
@@ -2456,6 +2545,10 @@
         // Yiyen Samet Kimyası: Döner Dükkanı aktifken tüm askerler +%20 saldırı hızı
         if (!u.isHero && donerActive) {
           speedMult *= 1.2;
+        }
+        // Üstün Yaşam Formu Kimyası: Tüm dost askerlere +%8 saldırı hızı
+        if (!u.isHero && hasPlayerHeroId('hero-ustun-yasam-formu')) {
+          speedMult *= 1.08;
         }
       } else {
         speedMult *= Math.max(0.35, 1 - game.globalBuffs.botSpeedPenalty);
@@ -2788,15 +2881,47 @@
       ctx.fillRect(0, 0, viewW, viewH);
     }
 
-    // 1.5 Zehirli Pasta Alanları (Pasta Mırık Kimyası)
+    // 1.5 Zehirli Pasta Alanları & Elektrik Tuzağı
     game.groundZones.forEach((gz) => {
-      drawRangeCircle(
-        gz.u,
-        gz.v,
-        gz.radiusNorm,
-        'rgba(236, 72, 153, 0.85)',
-        'rgba(132, 204, 22, 0.26)'
-      );
+      if (gz.type === 'electric_trap') {
+        const pulse = 0.72 + Math.sin(performance.now() * 0.015) * 0.28;
+        drawRangeCircle(
+          gz.u,
+          gz.v,
+          gz.radiusNorm,
+          `rgba(56, 189, 248, ${0.65 * pulse + 0.25})`,
+          'rgba(56, 189, 248, 0.18)'
+        );
+        const cx = gz.u * viewW;
+        const cy = gz.v * viewH;
+        const trapImg = getImage(ELECTRIC_TRAP_PATH);
+        if (trapImg && trapImg.complete && trapImg.naturalWidth > 0) {
+          const sz = Math.max(46, viewH * 0.088);
+          ctx.save();
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 14 * pulse;
+          ctx.drawImage(trapImg, cx - sz / 2, cy - sz / 2, sz, sz);
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.font = 'bold 12px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(9, 13, 11, 0.92)';
+        const lbl = `⚡ ${Math.ceil(gz.ttl)}s`;
+        ctx.strokeText(lbl, cx, cy - 26);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(lbl, cx, cy - 26);
+        ctx.restore();
+      } else {
+        drawRangeCircle(
+          gz.u,
+          gz.v,
+          gz.radiusNorm,
+          'rgba(236, 72, 153, 0.85)',
+          'rgba(132, 204, 22, 0.26)'
+        );
+      }
     });
 
     // 2. Radar auraları & Seçili kule menzil dairesi
@@ -3496,6 +3621,26 @@
       }
     }
 
+    // 4.6 ÜSTÜN YAŞAM FORMU ELEKTRİK TUZAĞI YERLEŞTİRME ÖNİZLEMESİ
+    if (game.targetingMode === 'electric_trap' && pointerInside && !game.over) {
+      const validTrap = pointerU >= 0.02 && pointerU <= 0.48 && pointerV >= 0.04 && pointerV <= 0.96;
+      drawRangeCircle(
+        pointerU,
+        pointerV,
+        0.054,
+        validTrap ? 'rgba(56, 189, 248, 0.92)' : 'rgba(239, 68, 68, 0.9)',
+        validTrap ? 'rgba(56, 189, 248, 0.22)' : 'rgba(239, 68, 68, 0.2)'
+      );
+      const trapImg = getImage(ELECTRIC_TRAP_PATH);
+      if (trapImg && trapImg.complete && trapImg.naturalWidth > 0) {
+        const sz = Math.max(46, viewH * 0.088);
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(trapImg, pointerU * viewW - sz / 2, pointerV * viewH - sz / 2, sz, sz);
+        ctx.restore();
+      }
+    }
+
     // 5. Yerleştirme Hayaleti (Bina Tepesi Vurgusu + Menzil Dairesi + Ayak İzi Çemberi + Önizleme Sprite)
     if (game.selectedCard && pointerInside && !game.over) {
       const { isHero, def } = game.selectedCard;
@@ -3916,6 +4061,16 @@
         return;
       }
 
+      // 2.5 Üstün Yaşam Formu Elektrik Tuzağı (yol üstü dahil sol cephede herhangi bir nokta)
+      if (game.targetingMode === 'electric_trap') {
+        if (u >= 0.02 && u <= 0.48 && v >= 0.04 && v <= 0.96) {
+          activateHeroAbility(null, { u, v });
+        } else {
+          notify('Sol cephede bir nokta seç!', 'warn');
+        }
+        return;
+      }
+
       // 3. Kule / Kahraman yerleştirme
       if (game.selectedCard) {
         const { isHero, def } = game.selectedCard;
@@ -4279,6 +4434,7 @@
     getImage(BURN_EFFECT_PATH);
     getImage(SNIPER_RETICLE_PATH);
     getImage(HELICOPTER_PATH);
+    getImage(ELECTRIC_TRAP_PATH);
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
     containerEl = container;

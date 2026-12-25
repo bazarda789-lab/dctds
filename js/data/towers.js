@@ -16,7 +16,7 @@ window.TDData.towers = [
     image: 'towers/piyade.png',
     description: 'Seri burst ateş eder (Lv1: 3\'lü, Lv2: 4\'lü + Kamuflaj, Lv3: 8\'li Ağır Minigun).',
     combat: {
-      damage: 6,
+      damage: 5,
       attackSpeed: 1.05,
       burstCount: 3,
       burstInterval: 0.08,
@@ -69,7 +69,7 @@ window.TDData.towers = [
     image: 'towers/pompalı.png',
     description: 'Geniş saçma konisiyle yakın mesafeden gelen hızlı zombi sürülerini anında durdurur.',
     combat: {
-      damage: 16,
+      damage: 13,
       attackSpeed: 1.05,
       range: 4.8,
       sfx: 'shoot_pompali',
@@ -119,11 +119,11 @@ window.TDData.towers = [
     cost: 700,
     unlockCost: 0,
     image: 'towers/havan.png',
-    description: '8 sn\'de bir bombeli ağır patlayıcı atar (Lv3: 7 sn), geniş alan hasarı verir ve Kalkan kırar.',
+    description: '10 sn\'de bir uzun menzilli ağır patlayıcı atar, geniş alan hasarı verir ve Kalkan kırar.',
     combat: {
-      damage: 50,
-      attackSpeed: 8.0,
-      range: 11.2,
+      damage: 58,
+      attackSpeed: 10.0,
+      range: 14.0,
       sfx: 'shoot_havan',
       laserColor: '#ef4444',
       aoeRadius: 2.8,
@@ -137,10 +137,10 @@ window.TDData.towers = [
         name: 'Çift Namlu',
         cost: 600,
         image: 'towers/havan_2.png',
-        description: 'Her atışta 2\'li patlayıcı salvo, 7.5 sn atış hızı ve +%25 patlama alanı.',
+        description: 'Her atışta 2\'li patlayıcı salvo ve +%25 patlama alanı.',
         mods: {
           salvo: 2,
-          speedMult: 1.0667,
+          speedMult: 1.05,
           aoeMult: 1.25
         }
       },
@@ -149,12 +149,12 @@ window.TDData.towers = [
         name: 'MLRS Roketatar',
         cost: 2200,
         image: 'towers/havan_3.png',
-        description: '4\'lü roket salvosu (7 sn atış hızı), +19 hasar ve 0.5 sn sersemletme!',
+        description: '4\'lü roket salvosu, +19 hasar ve patlama alanında 0.2 sn sersemletme!',
         mods: {
           salvo: 4,
           damageAdd: 19,
-          speedMult: 1.0714,
-          stunDuration: 0.5
+          speedMult: 1.05,
+          stunDuration: 0.2
         }
       }
     ],
@@ -235,7 +235,7 @@ window.TDData.towers = [
     image: 'towers/sniper.png',
     description: 'Çok uzun menzilden yüksek hasar verir. Lv2+ Kamuflaj görür ve Kalkan kırar; Lv3 kırmızı lazer!',
     combat: {
-      damage: 38,
+      damage: 32,
       attackSpeed: 1.85,
       range: 16.5,
       sfx: 'shoot_sniper',
@@ -332,7 +332,7 @@ window.TDData.towers = [
     image: 'towers/vss_lv1.png',
     description: 'Susturuculu VSS tüfeğiyle çok hızlı ateş eder; doğuştan Zırh Delici (Kalkan kırar) ve Kamuflaj Görür!',
     combat: {
-      damage: 6,
+      damage: 5,
       attackSpeed: 0.28,
       range: 8.4,
       sfx: 'shoot_vss',
