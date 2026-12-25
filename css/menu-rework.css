@@ -1,7 +1,8 @@
 /* =========================================================
    DCTDS — MENÜ PAKETİ REWORK & YERLEŞİM STİLLERİ (EN SON YÜKLENİR)
-   Gerçek asset yolları: ui/menu_bg.jpeg, ui/panel_frame.png,
-   ui/btn_primary.png, ui/btn_secondary.png (?v=20261225_3)
+   Savaş alanı zemini: maps/menu_bg.jpeg
+   UI çerçeve/butonlar: ui/panel_frame.png, ui/btn_primary.png, ui/btn_secondary.png
+   (?v=20261225_4)
    ========================================================= */
 
 /* Ana menü aktifken eski radar grid / vignette katmanını gizle */
@@ -10,16 +11,18 @@ body.menu-active .bg-vignette {
   display: none !important;
 }
 
-/* Ana menü zemin görseli + hafif koyu vignette katmanı (rgba(11, 15, 13, 0.44)) */
+/* Ana menü zemin görseli: gerçek savaş alanı illüstrasyonu (maps/menu_bg.jpeg) + hafif koyu vignette */
+body.menu-active #main-menu-screen,
+#main-menu-screen.menu-active,
 #main-menu-screen {
+  position: relative;
   background-color: #0b0f0d;
   background-image:
-    radial-gradient(circle at 50% 42%, rgba(11, 15, 13, 0.24) 0%, rgba(11, 15, 13, 0.62) 100%),
+    radial-gradient(circle at 50% 42%, rgba(11, 15, 13, 0.22) 0%, rgba(11, 15, 13, 0.62) 100%),
     linear-gradient(180deg, rgba(11, 15, 13, 0.44) 0%, rgba(11, 15, 13, 0.44) 100%),
-    url('../ui/menu_bg.jpeg?v=20261225_3'),
-    url('../maps/menu_bg.jpeg?v=20261225_3');
-  background-size: cover, cover, cover, cover;
-  background-position: center, center, center, center;
+    url('../maps/menu_bg.jpeg?v=20261225_4');
+  background-size: cover, cover, cover;
+  background-position: center, center, center;
   background-repeat: no-repeat;
 }
 
@@ -44,19 +47,20 @@ body.menu-active .bg-vignette {
 /* =========================================================
    ÜST BAR & SOL ÜST PROFİL / KUPA BARI (ÇAKIŞMASIZ FLEX-WRAP)
    ========================================================= */
-.top-bar {
+#main-menu-screen .top-bar {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) auto minmax(0, 0.85fr);
   align-items: center;
   gap: 12px 18px;
   padding: 10px 22px;
   min-height: 64px;
-  background: linear-gradient(180deg, rgba(11, 16, 13, 0.94) 0%, rgba(14, 21, 17, 0.84) 100%);
-  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  background: linear-gradient(180deg, rgba(11, 16, 13, 0.9) 0%, rgba(14, 21, 17, 0.78) 100%);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.34);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
 }
 
-.player-profile {
+#main-menu-screen .player-profile {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -64,35 +68,35 @@ body.menu-active .bg-vignette {
   max-width: 100%;
 }
 
-.player-meta {
+#main-menu-screen .player-meta {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.player-name-row,
-.player-stats-row {
+#main-menu-screen .player-name-row,
+#main-menu-screen .player-stats-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
 }
 
-.player-name,
-.player-level,
-.profile-open-pill,
-.rank-pill,
-.trophy-pill,
-.trophy-road-trigger,
-.gold-pill {
+#main-menu-screen .player-name,
+#main-menu-screen .player-level,
+#main-menu-screen .profile-open-pill,
+#main-menu-screen .rank-pill,
+#main-menu-screen .trophy-pill,
+#main-menu-screen .trophy-road-trigger,
+#main-menu-screen .gold-pill {
   white-space: nowrap;
   flex-shrink: 0;
   line-height: 1.25;
 }
 
-.profile-open-pill,
-.trophy-road-trigger {
+#main-menu-screen .profile-open-pill,
+#main-menu-screen .trophy-road-trigger {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -102,33 +106,34 @@ body.menu-active .bg-vignette {
 /* =========================================================
    PANEL ÇERÇEVELERİ (ui/panel_frame.png + KOYU KOMUTA FALLBACK)
    ========================================================= */
-.hero-showcase,
-.loadout-strip,
+#main-menu-screen .hero-showcase,
+#main-menu-screen .loadout-strip,
 .modal-panel {
-  background-color: rgba(13, 19, 15, 0.94);
+  background-color: rgba(12, 18, 14, 0.88);
   background-image:
-    linear-gradient(160deg, rgba(18, 26, 21, 0.84), rgba(10, 15, 12, 0.92)),
-    url('../ui/panel_frame.png?v=20261225_3');
+    linear-gradient(160deg, rgba(16, 24, 19, 0.68), rgba(9, 14, 11, 0.78)),
+    url('../ui/panel_frame.png?v=20261225_4');
   background-size: 100% 100%, 100% 100%;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
-  border: 1px solid rgba(245, 158, 11, 0.34);
+  border: 1px solid rgba(245, 158, 11, 0.36);
   box-shadow:
     0 18px 44px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
 }
 
 /* =========================================================
    SAĞ KOLON: SAVAŞA BAŞLA & MOD KARTLARI (ZERO POSITION:ABSOLUTE)
    ========================================================= */
-.battle-panel {
+#main-menu-screen .battle-panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
   overflow: visible;
 }
 
-.battle-cta-wrap {
+#main-menu-screen .battle-cta-wrap {
   position: static;
   display: flex;
   flex-direction: column;
@@ -137,7 +142,7 @@ body.menu-active .bg-vignette {
   overflow: visible;
 }
 
-.battle-cta-kicker-bar {
+#main-menu-screen .battle-cta-kicker-bar {
   position: static;
   display: flex;
   align-items: center;
@@ -149,63 +154,66 @@ body.menu-active .bg-vignette {
   font-weight: 700;
   letter-spacing: 0.09em;
   color: #fde68a;
-  background: rgba(14, 21, 17, 0.9);
-  border: 1px solid rgba(245, 158, 11, 0.42);
+  background: rgba(12, 18, 14, 0.9);
+  border: 1px solid rgba(245, 158, 11, 0.48);
   border-radius: 6px;
   line-height: 1.3;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
-/* Birincil 3D Basılabilir Buton (ui/btn_primary.png + fallback) */
-.btn-battle-primary {
+/* Birincil 3D Basılabilir Buton (ui/btn_primary.png — çift çerçeve olmadan tam oturan) */
+#main-menu-screen .btn-battle-primary {
   position: static;
   width: 100%;
-  min-height: 68px;
-  padding: 16px 22px;
+  min-height: 76px;
+  padding: 16px 26px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   clip-path: none;
-  border-radius: 8px;
+  border: none;
+  border-radius: 10px;
   overflow: visible;
-  background-color: #d97706;
-  background-image:
-    url('../ui/btn_primary.png?v=20261225_3'),
-    linear-gradient(180deg, #fbbf24 0%, #f59e0b 52%, #b45309 100%);
-  background-size: 100% 100%, 100% 100%;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  color: #101411;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.32);
-  border: 1px solid rgba(253, 224, 71, 0.58);
-  box-shadow:
-    0 6px 0 #78350f,
-    0 14px 30px rgba(245, 158, 11, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background-color: transparent;
+  background-image: url('../ui/btn_primary.png?v=20261225_4');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #161108;
+  text-shadow: 0 1px 0 rgba(255, 245, 200, 0.55);
+  box-shadow: none;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.58));
+  transition: transform 140ms ease, filter 140ms ease;
 }
 
-.btn-battle-primary .btn-battle-shine {
+#main-menu-screen .btn-battle-primary .btn-battle-shine {
   display: none;
 }
 
-.btn-battle-primary:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.06);
-  box-shadow:
-    0 8px 0 #78350f,
-    0 18px 36px rgba(245, 158, 11, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+#main-menu-screen .btn-battle-primary .btn-battle-text {
+  font-size: 1.55rem;
+  letter-spacing: 0.05em;
 }
 
-.btn-battle-primary:active {
-  transform: translateY(4px);
-  box-shadow:
-    0 2px 0 #78350f,
-    0 6px 14px rgba(245, 158, 11, 0.3);
+#main-menu-screen .btn-battle-primary .btn-battle-sub {
+  font-size: 1.05rem;
 }
 
-.mode-selector {
+#main-menu-screen .btn-battle-primary:hover {
+  transform: translateY(-2px) scale(1.01);
+  filter: brightness(1.08) drop-shadow(0 12px 24px rgba(245, 158, 11, 0.42));
+  box-shadow: none;
+}
+
+#main-menu-screen .btn-battle-primary:active {
+  transform: translateY(3px) scale(0.99);
+  filter: brightness(0.96) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
+  box-shadow: none;
+}
+
+#main-menu-screen .mode-selector {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
@@ -216,59 +224,75 @@ body.menu-active .bg-vignette {
 /* =========================================================
    ALT NAVİGASYON & İKİNCİL BUTONLAR (ui/btn_secondary.png + EŞİT GRİD)
    ========================================================= */
-.bottom-nav {
+#main-menu-screen .bottom-nav {
   width: 100%;
   max-width: 1260px;
   margin: 0 auto;
-  padding: 12px 20px 22px;
+  padding: 10px 20px 20px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
-.nav-tactical-btn,
-.tactical-icon-btn {
-  background-color: #1b241e;
+#main-menu-screen .nav-tactical-btn,
+#main-menu-screen .tactical-icon-btn {
+  background-color: rgba(18, 26, 21, 0.9);
   background-image:
-    linear-gradient(180deg, rgba(28, 39, 32, 0.72), rgba(14, 20, 16, 0.84)),
-    url('../ui/btn_secondary.png?v=20261225_3');
+    linear-gradient(180deg, rgba(24, 34, 28, 0.56), rgba(11, 17, 13, 0.72)),
+    url('../ui/btn_secondary.png?v=20261225_4');
   background-size: 100% 100%, 100% 100%;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   box-shadow:
     0 4px 0 rgba(6, 10, 8, 0.92),
-    0 8px 18px rgba(0, 0, 0, 0.42),
+    0 8px 18px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.nav-tactical-btn {
+#main-menu-screen .nav-tactical-btn {
   min-width: 0;
-  padding: 13px 14px;
-  gap: 10px;
+  padding: 11px 12px;
+  gap: 9px;
+  clip-path: none;
+  border-radius: 7px;
 }
 
-.nav-btn-content {
+#main-menu-screen .nav-btn-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+}
+
+#main-menu-screen .nav-btn-content {
   min-width: 0;
 }
 
-.nav-btn-title,
-.nav-btn-sub {
+#main-menu-screen .nav-btn-title {
+  font-size: 0.84rem;
+  letter-spacing: 0.03em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nav-tactical-btn:hover,
-.tactical-icon-btn:hover {
+#main-menu-screen .nav-btn-sub {
+  font-size: 0.7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#main-menu-screen .nav-tactical-btn:hover,
+#main-menu-screen .tactical-icon-btn:hover {
   transform: translateY(-2px);
   box-shadow:
     0 6px 0 rgba(6, 10, 8, 0.95),
-    0 12px 24px rgba(245, 158, 11, 0.22),
+    0 12px 24px rgba(245, 158, 11, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-.nav-tactical-btn:active,
-.tactical-icon-btn:active {
+#main-menu-screen .nav-tactical-btn:active,
+#main-menu-screen .tactical-icon-btn:active {
   transform: translateY(3px);
   box-shadow:
     0 1px 0 rgba(6, 10, 8, 0.95),
@@ -277,19 +301,19 @@ body.menu-active .bg-vignette {
 
 /* Responsive dar ekranlarda alt navigasyon ve üst bar taşmasın */
 @media (max-width: 1060px) {
-  .bottom-nav {
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  #main-menu-screen .bottom-nav {
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   }
-  .top-bar {
+  #main-menu-screen .top-bar {
     grid-template-columns: 1fr auto;
   }
-  .game-brand {
+  #main-menu-screen .game-brand {
     display: none;
   }
 }
 
 @media (max-width: 720px) {
-  .mode-selector {
+  #main-menu-screen .mode-selector {
     grid-template-columns: 1fr;
   }
 }
