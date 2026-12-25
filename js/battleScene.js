@@ -3077,9 +3077,106 @@
           ctx.restore();
         }
 
-        // KOMUTAN MAÇ İÇİ SEVİYE ROZETİ (Lv. X) — Karakter görünümü değişmez
+        // KOMUTAN MAÇ İÇİ SEVİYE ROZETİ (Lv. X) VE HER 5 SEVİYEDE KOZMETİK OVERLAY (Lv 5/10/15/20)
         if (u.isHero) {
           const mLvl = u.inMatchLevel || 1;
+          const nowT = performance.now() * 0.003;
+          const dir = u.facing || 1;
+          const isArmed =
+            u.def.id === 'hero-bazrcan' ||
+            u.def.id === 'hero-korucu-canikli' ||
+            u.def.id === 'hero-agir-komutan-durukan' ||
+            u.def.id === 'hero-ustun-yasam-formu';
+          const isArhan = u.def.id === 'hero-arhan-hoca';
+
+          if (mLvl >= 5) {
+            ctx.save();
+            // Lv 20: Dönen altın elit komutan aurası
+            if (mLvl >= 20) {
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.88)';
+              ctx.shadowColor = '#fbbf24';
+              ctx.shadowBlur = 14;
+              ctx.lineWidth = 2.4;
+              ctx.setLineDash([7, 5]);
+              ctx.lineDashOffset = -nowT * 18;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy - h * 0.06, h * 0.48, h * 0.21, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else if (mLvl >= 15) {
+              // Lv 15: Taktik enerji halkası / omuz parıltısı
+              ctx.strokeStyle = isArhan ? 'rgba(249, 115, 22, 0.85)' : 'rgba(56, 189, 248, 0.78)';
+              ctx.shadowColor = isArhan ? '#f97316' : '#38bdf8';
+              ctx.shadowBlur = 12;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy - h * 0.08, h * 0.42, h * 0.18, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            if (isArhan) {
+              // Arhan Hoca: Lv 5 beyaz dövüş bandajı (el sargısı), Lv 10 bilek enerjisi, Lv 15 alevli yumruk
+              const fistX = cx + dir * h * 0.22;
+              const fistY = cy - h * 0.46;
+              ctx.fillStyle = '#f8fafc';
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 1.2;
+              ctx.fillRect(fistX - 5, fistY - 3, 10, 6);
+              ctx.strokeRect(fistX - 5, fistY - 3, 10, 6);
+              if (mLvl >= 10) {
+                ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(fistX, fistY, 7 + Math.sin(nowT * 3) * 1.5, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              if (mLvl >= 15) {
+                ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+                ctx.shadowColor = '#f97316';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(fistX, fistY, 10 + Math.sin(nowT * 4) * 2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else if (isArmed) {
+              // Silahlı Komutanlar: Lv 5 kırmızı nokta / taktik dürbün, Lv 10 namlu eklentisi / parlak şarjör
+              const gunX = cx + dir * h * 0.24;
+              const gunY = cy - h * 0.56;
+              ctx.fillStyle = '#ef4444';
+              ctx.shadowColor = '#ef4444';
+              ctx.shadowBlur = 7;
+              ctx.beginPath();
+              ctx.arc(gunX, gunY, 2.8, 0, Math.PI * 2);
+              ctx.fill();
+              if (mLvl >= 10) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 8;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(gunX + dir * 4, gunY + 2);
+                ctx.lineTo(gunX + dir * 12, gunY + 2);
+                ctx.stroke();
+              }
+            } else {
+              // Diğer Komutanlar: Lv 5 aksesuar parıltısı, Lv 10 güç halkası
+              ctx.fillStyle = '#fde047';
+              ctx.shadowColor = '#facc15';
+              ctx.shadowBlur = 8;
+              ctx.beginPath();
+              ctx.arc(cx + dir * h * 0.12, cy - h * 0.72, 2.6, 0, Math.PI * 2);
+              ctx.fill();
+              if (mLvl >= 10 && mLvl < 15) {
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy - h * 0.06, h * 0.38, h * 0.16, 0, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+
           ctx.save();
           ctx.font = 'bold 11px "Chakra Petch", sans-serif';
           ctx.textAlign = 'center';
