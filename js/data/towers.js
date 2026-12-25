@@ -368,5 +368,57 @@ window.TDData.towers = [
       }
     ],
     stats: { damage: 72, range: 82, fireRate: 98 }
+  },
+  {
+    id: 'tower-ozel-harekat-vsd',
+    name: 'Özel Harekat (VSD)',
+    category: 'Susturuculu VSD • 3× Hızlı Nişancı',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    cost: 600,
+    unlockCost: 500,
+    image: 'towers/ozel_harekat_vsd_lv1.png',
+    description: 'Kalpaklı özel harekat askeri! Susturuculu VSD (SVD) ile Keskin Nişancı\'dan 3 kat daha hızlı ateş eder (-5 hasar, +50 maliyet).',
+    combat: {
+      damage: 27,
+      attackSpeed: 0.62,
+      range: 15.5,
+      sfx: 'shoot_vss',
+      laserColor: '#a855f7',
+      aoeRadius: 0,
+      pierce: 1,
+      camoDetect: false,
+      armorPierce: true
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Taktik Dürbün & Susturucu',
+        cost: 600,
+        image: 'towers/ozel_harekat_vsd_lv2.png',
+        description: '+24 hasar, +%20 atış hızı, +%12 menzil ve Kamuflajlı zombileri görme!',
+        mods: {
+          damageAdd: 24,
+          speedMult: 1.2,
+          rangeMult: 1.12,
+          camoDetect: true,
+          armorPierce: true
+        }
+      },
+      {
+        level: 3,
+        name: 'Elit VSD Komando',
+        cost: 2150,
+        image: 'towers/ozel_harekat_vsd_lv3.png',
+        description: '+73 hasar, 2 zombi delme ve Boss zombilere +%45 ekstra hasar!',
+        mods: {
+          damageAdd: 73,
+          pierce: 2,
+          bossBonus: 0.45,
+          laserColor: '#38bdf8'
+        }
+      }
+    ],
+    stats: { damage: 88, range: 94, fireRate: 92 }
   }
 ];

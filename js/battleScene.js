@@ -40,6 +40,7 @@
     'tower-keskin':              { x: 0.48, y: -0.52 },
     'tower-havan':               { x: 0.12, y: -0.68 },
     'tower-vss':                 { x: 0.42, y: -0.50 },
+    'tower-ozel-harekat-vsd':    { x: 0.46, y: -0.54 },
     'tower-alev':                { x: 0.40, y: -0.46 },
     'hero-bazrcan':              { x: 0.36, y: -0.54 },
     'hero-teknoloji-uzmani-dodi':{ x: 0.30, y: -0.52 },
@@ -1945,7 +1946,7 @@
       else if (u.def.id === 'tower-pompali') playSfx('shoot_pompali');
       else if (u.def.id === 'tower-keskin') playSfx('shoot_sniper');
       else if (u.def.id === 'tower-havan') playSfx('shoot_havan');
-      else if (u.def.id === 'tower-vss') playSfx('shoot_vss');
+      else if (u.def.id === 'tower-vss' || u.def.id === 'tower-ozel-harekat-vsd') playSfx('shoot_vss');
     }
 
     // HAVAN TOPU: Parabolik (bombeli) mermi yörüngesi (mortar_shell.png) — Kalkan kırar!
@@ -1986,6 +1987,9 @@
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 22, 0.085);
     } else if (u.def.id === 'tower-vss') {
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, '#a855f7', 17, 0.095);
+    } else if (u.def.id === 'tower-ozel-harekat-vsd') {
+      const trailCol = u.level >= 3 ? '#38bdf8' : '#a855f7';
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 20, 0.085);
     } else {
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_RIFLE_PATH, '#f59e0b', 17, 0.095);
     }
