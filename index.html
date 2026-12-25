@@ -502,27 +502,54 @@
       <!-- JS ile tıklanan askerin kademe, hedef önceliği, yükseltme ve satış bilgisi doldurulacak -->
     </aside>
 
-    <!-- SOL ALT SATAŞMA (BM / REPLİK) BUTONU VE ÇİZGİ ROMAN BALONCUĞU -->
+    <!-- SOL ALT EMOTE & LAF ATMA BUTONU VE ÇİZGİ ROMAN BALONCUĞU -->
     <div class="battle-taunt-wrap">
-      <div id="taunt-popup" class="taunt-popup" hidden>
-        <button type="button" class="taunt-option" data-taunt-idx="0">
-          <img src="heroes/Yiyen%20samet.png" alt="Samet">
-          <span><strong>Samet:</strong> "Döner soğudu!"</span>
-        </button>
-        <button type="button" class="taunt-option" data-taunt-idx="1">
-          <img src="heroes/A%C4%9F%C4%B1r%20komutan%20Durukan.png" alt="Durukan">
-          <span><strong>Durukan:</strong> "Sesi aç!"</span>
-        </button>
-        <button type="button" class="taunt-option" data-taunt-idx="2">
-          <img src="heroes/Arhan%20hoca.png" alt="Arhan">
-          <span><strong>Arhan:</strong> "Bas bas, protein bitti!"</span>
-        </button>
-        <button type="button" class="taunt-option" data-taunt-idx="3">
-          <img src="heroes/kumarbaz%20%C3%A7ekmen.png" alt="Çekmen">
-          <span><strong>Çekmen:</strong> "Ekonomi bitti geçmiş olsun!"</span>
-        </button>
+      <div id="taunt-popup" class="taunt-popup taunt-popup--rich" hidden>
+        <div class="emote-popup-head">
+          <div class="emote-tabs">
+            <button type="button" class="emote-tab-btn emote-tab-btn--active" data-emote-tab="emotes">😀 Emote</button>
+            <button type="button" class="emote-tab-btn" data-emote-tab="taunts">💬 Laf At</button>
+          </div>
+          <button type="button" id="emote-mute-btn" class="emote-mute-btn" title="Rakibin emotelarını sustur/aç">🔊</button>
+        </div>
+
+        <div id="emote-tab-emotes" class="emote-grid">
+          <button type="button" class="emote-pick-btn" data-emote-id="mirik_laugh" title="Gülen Mırık">
+            <img src="emotes/emote_mirik_laugh.png" alt="Gülen Mırık">
+            <span>Mırık</span>
+          </button>
+          <button type="button" class="emote-pick-btn" data-emote-id="bazrcan_cool" title="Havalı Bazrcan">
+            <img src="emotes/emote_bazrcan_cool.png" alt="Havalı Bazrcan">
+            <span>Bazrcan</span>
+          </button>
+          <button type="button" class="emote-pick-btn" data-emote-id="arhan_angry" title="Sinirli Arhan">
+            <img src="emotes/emote_arhan_angry.png" alt="Sinirli Arhan">
+            <span>Arhan</span>
+          </button>
+          <button type="button" class="emote-pick-btn" data-emote-id="samet_doner" title="Döner Yiyen Samet">
+            <img src="emotes/emote_samet_doner.png" alt="Döner Yiyen Samet">
+            <span>Samet</span>
+          </button>
+          <button type="button" class="emote-pick-btn" data-emote-id="cekmen_smug" title="As Kartlı Çekmen">
+            <img src="emotes/emote_cekmen_smug.png" alt="As Kartlı Çekmen">
+            <span>Çekmen</span>
+          </button>
+          <button type="button" class="emote-pick-btn" data-emote-id="canikli_smart" title="Gözlük Parlatan Canikli">
+            <img src="emotes/emote_canikli_smart.png" alt="Gözlük Parlatan Canikli">
+            <span>Canikli</span>
+          </button>
+        </div>
+
+        <div id="emote-tab-taunts" class="quick-taunt-grid" hidden>
+          <button type="button" class="quick-taunt-btn" data-quick-taunt="0">İyi Oyun!</button>
+          <button type="button" class="quick-taunt-btn" data-quick-taunt="1">Geçmiş Olsun!</button>
+          <button type="button" class="quick-taunt-btn" data-quick-taunt="2">Döner Ismarla!</button>
+          <button type="button" class="quick-taunt-btn" data-quick-taunt="3">Kolaydı</button>
+          <button type="button" class="quick-taunt-btn" data-quick-taunt="4">Boss Geliyor!</button>
+          <button type="button" class="quick-taunt-btn" data-quick-taunt="5">Hesaplandı</button>
+        </div>
       </div>
-      <button id="taunt-toggle-btn" class="taunt-toggle-btn" type="button" title="Sataşma / Replik Gönder">💬</button>
+      <button id="taunt-toggle-btn" class="taunt-toggle-btn" type="button" title="Emote / Laf At">💬</button>
     </div>
 
     <div id="taunt-bubble" class="taunt-bubble" hidden>
@@ -932,31 +959,44 @@
       </div>
 
       <div class="modal-body">
-        <div class="profile-preview-card">
-          <div class="framed-avatar framed-avatar--lg">
-            <img id="profile-preview-avatar" class="framed-avatar-img" src="ui/default_avatar.svg" alt="Avatar">
-            <img id="profile-preview-frame" class="framed-avatar-frame" src="ui/frames/bronze.png" alt="Çerçeve">
+        <div class="profile-tabs">
+          <button type="button" id="profile-tab-customize" class="profile-tab-btn profile-tab-btn--active" data-profile-tab="customize">🎨 ÖZELLEŞTİR</button>
+          <button type="button" id="profile-tab-history" class="profile-tab-btn" data-profile-tab="history">📜 MAÇ GEÇMİŞİ (SON 10)</button>
+        </div>
+
+        <div id="profile-customize-pane">
+          <div class="profile-preview-card">
+            <div class="framed-avatar framed-avatar--lg">
+              <img id="profile-preview-avatar" class="framed-avatar-img" src="ui/default_avatar.svg" alt="Avatar">
+              <img id="profile-preview-frame" class="framed-avatar-frame" src="ui/frames/bronze.png" alt="Çerçeve">
+            </div>
+            <div class="profile-preview-meta">
+              <strong id="profile-preview-name" class="profile-preview-name">KOMUTAN</strong>
+              <span id="profile-preview-title" class="profile-preview-title">Lakap seçilmedi</span>
+              <span id="profile-preview-rank" class="profile-preview-rank">★ Bronz • 0 Kupa</span>
+            </div>
           </div>
-          <div class="profile-preview-meta">
-            <strong id="profile-preview-name" class="profile-preview-name">KOMUTAN</strong>
-            <span id="profile-preview-title" class="profile-preview-title">Lakap seçilmedi</span>
-            <span id="profile-preview-rank" class="profile-preview-rank">★ Bronz • 0 Kupa</span>
+
+          <div class="profile-section">
+            <h3 class="profile-section-title">🏅 RÜTBE ÇERÇEVESİ (8 Rütbe)</h3>
+            <div id="profile-frames-grid" class="profile-frames-grid"></div>
+          </div>
+
+          <div class="profile-section">
+            <h3 class="profile-section-title">🏷️ KOMUTAN LAKABI (Ustalık Lv.5 ile Açılır)</h3>
+            <div id="profile-titles-grid" class="profile-titles-grid"></div>
+          </div>
+
+          <div class="profile-section">
+            <h3 class="profile-section-title">🖼️ PROFİL FOTOĞRAFI (Ustalık Lv.10 ile Açılır)</h3>
+            <div id="profile-avatars-grid" class="profile-avatars-grid"></div>
           </div>
         </div>
 
-        <div class="profile-section">
-          <h3 class="profile-section-title">🏅 RÜTBE ÇERÇEVESİ (8 Rütbe)</h3>
-          <div id="profile-frames-grid" class="profile-frames-grid"></div>
-        </div>
-
-        <div class="profile-section">
-          <h3 class="profile-section-title">🏷️ KOMUTAN LAKABI (Ustalık Lv.5 ile Açılır)</h3>
-          <div id="profile-titles-grid" class="profile-titles-grid"></div>
-        </div>
-
-        <div class="profile-section">
-          <h3 class="profile-section-title">🖼️ PROFİL FOTOĞRAFI (Ustalık Lv.10 ile Açılır)</h3>
-          <div id="profile-avatars-grid" class="profile-avatars-grid"></div>
+        <div id="profile-history-pane" hidden>
+          <div id="match-history-list" class="mh-list">
+            <!-- JS ile son 10 maç kartları render edilecek -->
+          </div>
         </div>
       </div>
     </div>

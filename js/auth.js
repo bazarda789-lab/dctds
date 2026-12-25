@@ -59,6 +59,7 @@
     if (typeof user.profileTitle !== 'string') user.profileTitle = '';
     if (typeof user.profileAvatar !== 'string') user.profileAvatar = '';
     if (typeof user.profileFrame !== 'string') user.profileFrame = 'bronze';
+    if (!Array.isArray(user.matchHistory)) user.matchHistory = [];
     if (typeof user.level !== 'number') user.level = 1;
     if (typeof user.trophies !== 'number') user.trophies = 0;
     if (typeof user.gold !== 'number') user.gold = 500;

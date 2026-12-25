@@ -75,7 +75,8 @@
       heroMasteryXp: {},
       profileTitle: '',
       profileAvatar: '',
-      profileFrame: 'bronze'
+      profileFrame: 'bronze',
+      matchHistory: []
     };
   }
 
@@ -267,6 +268,11 @@
     profileFramesGrid: document.getElementById('profile-frames-grid'),
     profileTitlesGrid: document.getElementById('profile-titles-grid'),
     profileAvatarsGrid: document.getElementById('profile-avatars-grid'),
+    profileTabCustomize: document.getElementById('profile-tab-customize'),
+    profileTabHistory: document.getElementById('profile-tab-history'),
+    profileCustomizePane: document.getElementById('profile-customize-pane'),
+    profileHistoryPane: document.getElementById('profile-history-pane'),
+    matchHistoryList: document.getElementById('match-history-list'),
     menuTrophyValue: document.getElementById('menu-trophy-value'),
     menuGoldValue: document.getElementById('menu-gold-value'),
     shopGoldValue: document.getElementById('shop-gold-value'),
@@ -826,6 +832,51 @@
     }).join('');
 
     renderHeroDetailPanel();
+  }
+
+  function renderMatchHistoryList() {
+    if (!dom.matchHistoryList) return;
+    const list = Array.isArray(account.matchHistory) ? account.matchHistory : [];
+    if (!list.length) {
+      dom.matchHistoryList.innerHTML =
+        '<div class="mh-empty">Henüz oynanmış maç kaydı yok. İlk maçını tamamla!</div>';
+      return;
+    }
+
+    dom.matchHistoryList.innerHTML = list
+      .slice(0, 10)
+      .map((m) => {
+        const isWin = Boolean(m.won);
+        const badgeText = isWin
+          ? (m.forfeitNote ? 'ZAFER (HÜKMEN)' : 'ZAFER')
+          : (m.forfeitNote ? 'YENİLGİ (ÇIKIŞ)' : 'YENİLGİ');
+        const goldVal = Number(m.goldDelta) || 0;
+        const goldText = goldVal >= 0 ? `+${goldVal} Altın` : `${goldVal} Altın`;
+        return `
+          <div class="mh-card ${isWin ? 'mh-card--win' : 'mh-card--loss'}">
+            <span class="mh-badge ${isWin ? 'mh-badge--win' : 'mh-badge--loss'}">${badgeText}</span>
+            <div class="mh-main">
+              <div class="mh-mode-row">${m.modeLabel || 'Tek Oyunculu (Bot)'}</div>
+              <div class="mh-meta-row">🗺️ ${m.mapName || 'Askeri Cephe'} • Tur ${m.round || 1}</div>
+              <div class="mh-mvp-row">★ MVP: ${m.mvpName || 'Yok'} (${(m.mvpDamage || 0).toLocaleString('tr-TR')} Hasar)</div>
+            </div>
+            <div class="mh-right">
+              <span class="mh-gold ${goldVal >= 0 ? 'mh-gold--pos' : 'mh-gold--neg'}">🪙 ${goldText}</span>
+              <span class="mh-date">${m.dateStr || ''}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function setProfileTab(tab) {
+    const isHist = tab === 'history';
+    if (dom.profileTabCustomize) dom.profileTabCustomize.classList.toggle('profile-tab-btn--active', !isHist);
+    if (dom.profileTabHistory) dom.profileTabHistory.classList.toggle('profile-tab-btn--active', isHist);
+    if (dom.profileCustomizePane) dom.profileCustomizePane.hidden = isHist;
+    if (dom.profileHistoryPane) dom.profileHistoryPane.hidden = !isHist;
+    if (isHist) renderMatchHistoryList();
   }
 
   function renderProfileModal() {
@@ -1481,6 +1532,40 @@
       account.losses = (account.losses || 0) + 1;
     }
 
+    // Maç Geçmişi (Son 10 Maç — Firebase + localStorage)
+    const betAmt = activeOnlineMatch && activeOnlineMatch.betAmount ? activeOnlineMatch.betAmount : 0;
+    const netGoldDelta = won ? goldEarned + betAmt : goldEarned - betAmt;
+    const modeLabel = activeOnlineMatch
+      ? `1v1 ${isRanked ? 'Dereceli' : 'Derecesiz'} vs ${activeOnlineMatch.opponentUsername || 'Rakip'}`
+      : 'Tek Oyunculu (Bot)';
+    const forfeitNote =
+      matchMeta && matchMeta.reason === 'opponent_forfeit'
+        ? 'opponent_forfeit'
+        : matchMeta && matchMeta.reason === 'self_forfeit'
+          ? 'self_forfeit'
+          : '';
+    if (!Array.isArray(account.matchHistory)) account.matchHistory = [];
+    account.matchHistory.unshift({
+      won: Boolean(won),
+      forfeitNote,
+      modeLabel,
+      mapName: (matchMeta && matchMeta.mapName) || (getMapById(state.selectedMap)?.name) || 'Askeri Cephe',
+      round: (matchMeta && matchMeta.round) || 1,
+      goldDelta: netGoldDelta,
+      mvpName: (matchMeta && matchMeta.mvpName) || 'Yok',
+      mvpDamage: (matchMeta && matchMeta.mvpDamage) || 0,
+      dateStr: new Date().toLocaleString('tr-TR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    });
+    if (account.matchHistory.length > 10) {
+      account.matchHistory = account.matchHistory.slice(0, 10);
+    }
+
     saveAccount();
     renderAccountBar();
     return `+${goldEarned} Altın • ${trophyDeltaText}${betNote}${masteryNote}!`;
@@ -1916,10 +2001,10 @@
     );
     if (isActiveOnline) {
       if (window.OnlineRoom) window.OnlineRoom.forfeitMatch();
-      onMatchEnd(false, { heroId: state.selectedHeroId, heroDamage: 0 });
+      onMatchEnd(false, { heroId: state.selectedHeroId, heroDamage: 0, reason: 'self_forfeit' });
       showToast('🏳️ Maçtan ayrıldın — hükmen mağlup sayıldın!', 'warn');
     } else if (isForfeit && window.BattleScene && typeof window.BattleScene.isMatchOngoing === 'function' && window.BattleScene.isMatchOngoing()) {
-      onMatchEnd(false, { heroId: state.selectedHeroId, heroDamage: 0 });
+      onMatchEnd(false, { heroId: state.selectedHeroId, heroDamage: 0, reason: 'self_forfeit' });
       showToast('🏳️ Teslim oldun!', 'warn');
     }
     if (window.BattleScene) window.BattleScene.dispose();
@@ -2091,13 +2176,26 @@
       });
     }
 
-    // Profilim Modalı Açma & Seçimler (Çerçeve, Lakap, PP)
+    // Profilim Modalı Açma, Sekmeler & Seçimler (Çerçeve, Lakap, PP, Maç Geçmişi)
     const openProfile = () => {
       renderProfileModal();
+      setProfileTab('customize');
       openModal(dom.profileModal);
     };
     if (dom.openProfileBtn) dom.openProfileBtn.addEventListener('click', openProfile);
     if (dom.openProfilePillBtn) dom.openProfilePillBtn.addEventListener('click', openProfile);
+    if (dom.profileTabCustomize) {
+      dom.profileTabCustomize.addEventListener('click', () => {
+        playAudio('ui_click');
+        setProfileTab('customize');
+      });
+    }
+    if (dom.profileTabHistory) {
+      dom.profileTabHistory.addEventListener('click', () => {
+        playAudio('ui_click');
+        setProfileTab('history');
+      });
+    }
 
     if (dom.profileFramesGrid) {
       dom.profileFramesGrid.addEventListener('click', (e) => {

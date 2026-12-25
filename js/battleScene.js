@@ -58,12 +58,26 @@
     marcher: 'summons/eray_soldier.png'
   };
 
-  const TAUNTS = [
-    { speaker: 'Yiyen Samet', text: 'Döner soğudu!', image: 'heroes/Yiyen samet.png' },
-    { speaker: 'Ağır Komutan Durukan', text: 'Sesi aç!', image: 'heroes/Ağır komutan Durukan.png' },
-    { speaker: 'Arhan Hoca', text: 'Bas bas, protein bitti!', image: 'heroes/Arhan hoca.png' },
-    { speaker: 'Kumarbaz Çekmen', text: 'Ekonomi bitti geçmiş olsun!', image: 'heroes/kumarbaz çekmen.png' }
+  const EMOTES = {
+    mirik_laugh:   { name: 'Gülen Mırık',     image: 'emotes/emote_mirik_laugh.png' },
+    bazrcan_cool:  { name: 'Havalı Bazrcan',  image: 'emotes/emote_bazrcan_cool.png' },
+    arhan_angry:   { name: 'Sinirli Arhan',   image: 'emotes/emote_arhan_angry.png' },
+    samet_doner:   { name: 'Dönerci Samet',   image: 'emotes/emote_samet_doner.png' },
+    cekmen_smug:   { name: 'As Kartlı Çekmen',image: 'emotes/emote_cekmen_smug.png' },
+    canikli_smart: { name: 'Keskin Canikli',  image: 'emotes/emote_canikli_smart.png' }
+  };
+
+  const QUICK_TAUNTS = [
+    'İyi Oyun!',
+    'Geçmiş Olsun!',
+    'Döner Ismarla!',
+    'Kolaydı',
+    'Boss Geliyor!',
+    'Hesaplandı'
   ];
+
+  let lastEmoteSentAt = 0;
+  let muteOpponentEmotes = false;
 
   const ECO_INTERVAL = 6.0;
   const ROUND_INTERVAL = 15.0;
@@ -1103,9 +1117,20 @@
       game.boosts.playerSideZombieBoostTimer = 10;
       spawnRingEffect(0.24, 0.5, 0.28, '#ef4444', 0.6);
       notify('🔥 Rakip ZOMBİ BOOST bastı! Haritandaki zombiler +%35 hızlı!', 'warn');
-    } else if (ev.type === 'taunt' && typeof ev.tauntIdx === 'number') {
-      const t = TAUNTS[ev.tauntIdx];
-      if (t) showOpponentTauntBubble(t);
+    } else if (ev.type === 'emote' && ev.emoteId && EMOTES[ev.emoteId]) {
+      if (!muteOpponentEmotes) {
+        const em = EMOTES[ev.emoteId];
+        showComicBubble(true, { image: em.image, speaker: 'RAKİP', text: '', emoteOnly: true });
+      }
+    } else if (ev.type === 'quick_taunt' && typeof ev.tauntIdx === 'number' && QUICK_TAUNTS[ev.tauntIdx]) {
+      if (!muteOpponentEmotes) {
+        showComicBubble(true, {
+          image: 'ui/default_avatar.svg',
+          speaker: (game.onlineMatch && game.onlineMatch.opponentUsername) || 'RAKİP',
+          text: QUICK_TAUNTS[ev.tauntIdx],
+          emoteOnly: false
+        });
+      }
     }
   }
 
@@ -2566,12 +2591,32 @@
       const surBtn = document.getElementById('surrender-battle-btn');
       if (surBtn) surBtn.hidden = true;
       const won = game.botHp <= 0;
+      // MAÇIN YILDIZI (MVP) hesapla
+      const candidates = [
+        ...(game.soldUnitRecords || []),
+        ...game.units
+          .filter((u) => u.side === 'player')
+          .map((u) => ({
+            name: u.isHero && u.skin ? u.skin.name : u.def.name,
+            image: getUnitDisplayImage(u),
+            damageDealt: u.damageDealt || 0,
+            kills: u.kills || 0
+          }))
+      ];
+      candidates.sort((a, b) => b.damageDealt - a.damageDealt);
+      const mvp = candidates[0] || null;
+
       let rewardText = '';
       if (hudCallbacks && hudCallbacks.onMatchEnd) {
         const heroDmg = game.playerHeroUnit ? (game.playerHeroUnit.damageDealt || 0) : 0;
         rewardText = hudCallbacks.onMatchEnd(won, {
           heroId: game.selectedHero ? game.selectedHero.id : null,
-          heroDamage: heroDmg
+          heroDamage: heroDmg,
+          round: game.round,
+          mapName: (activeMap && activeMap.name) || 'Askeri Cephe',
+          mvpName: mvp && mvp.damageDealt > 0 ? mvp.name : 'Yok',
+          mvpDamage: mvp ? Math.round(mvp.damageDealt) : 0,
+          reason
         }) || '';
       }
       if (hud.resultOverlay) {
@@ -2584,20 +2629,6 @@
               : `Üssün ${game.round}. turda düştü. Toplam ${game.zombiesDefeated} zombi yok ettin. `;
         hud.resultSummary.textContent = summaryPrefix + rewardText;
 
-        // MAÇIN YILDIZI (MVP) hesapla
-        const candidates = [
-          ...(game.soldUnitRecords || []),
-          ...game.units
-            .filter((u) => u.side === 'player')
-            .map((u) => ({
-              name: u.isHero && u.skin ? u.skin.name : u.def.name,
-              image: getUnitDisplayImage(u),
-              damageDealt: u.damageDealt || 0,
-              kills: u.kills || 0
-            }))
-        ];
-        candidates.sort((a, b) => b.damageDealt - a.damageDealt);
-        const mvp = candidates[0];
         if (hud.resultMvpBox && mvp && mvp.damageDealt > 0) {
           hud.resultMvpImg.src = encodeURI(mvp.image);
           hud.resultMvpName.textContent = mvp.name;
@@ -4117,48 +4148,104 @@
         hud.tauntPopup.hidden = !hud.tauntPopup.hidden;
       });
 
+      const muteBtn = document.getElementById('emote-mute-btn');
+      if (muteBtn) {
+        muteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          muteOpponentEmotes = !muteOpponentEmotes;
+          muteBtn.textContent = muteOpponentEmotes ? '🔇' : '🔊';
+          muteBtn.classList.toggle('emote-mute-btn--muted', muteOpponentEmotes);
+          playSfx('ui_click');
+          notify(muteOpponentEmotes ? '🔇 Rakip emoteları susturuldu.' : '🔊 Rakip emoteları açıldı.');
+        });
+      }
+
       hud.tauntPopup.addEventListener('click', (e) => {
-        const opt = e.target.closest('[data-taunt-idx]');
-        if (!opt) return;
-        const idx = Number(opt.dataset.tauntIdx);
-        const t = TAUNTS[idx];
-        if (!t) return;
+        // Sekme geçişi (Emote / Laf At)
+        const tabBtn = e.target.closest('[data-emote-tab]');
+        if (tabBtn) {
+          const tab = tabBtn.dataset.emoteTab;
+          hud.tauntPopup.querySelectorAll('[data-emote-tab]').forEach((b) => {
+            b.classList.toggle('emote-tab-btn--active', b.dataset.emoteTab === tab);
+          });
+          const emPane = document.getElementById('emote-tab-emotes');
+          const tnPane = document.getElementById('emote-tab-taunts');
+          if (emPane) emPane.hidden = tab !== 'emotes';
+          if (tnPane) tnPane.hidden = tab !== 'taunts';
+          playSfx('ui_click');
+          return;
+        }
+
+        // 3 saniye spam bekleme süresi (cooldown) kontrolü
+        const now = performance.now();
+        const emBtn = e.target.closest('[data-emote-id]');
+        const qtBtn = e.target.closest('[data-quick-taunt]');
+        if (!emBtn && !qtBtn) return;
+
+        const remMs = 3000 - (now - lastEmoteSentAt);
+        if (remMs > 0) {
+          notify(`Emote / laf atmak için ${Math.ceil(remMs / 1000)} sn bekle!`, 'warn');
+          return;
+        }
+        lastEmoteSentAt = now;
         playSfx('ui_click');
         hud.tauntPopup.hidden = true;
-        showTauntBubble(t);
-        if (game && game.isOnline && window.OnlineRoom) {
-          window.OnlineRoom.sendEvent({ type: 'taunt', tauntIdx: idx });
+
+        if (emBtn) {
+          const emId = emBtn.dataset.emoteId;
+          const em = EMOTES[emId];
+          if (!em) return;
+          showComicBubble(false, { image: em.image, speaker: 'SEN', text: '', emoteOnly: true });
+          if (game && game.isOnline && window.OnlineRoom) {
+            window.OnlineRoom.sendEvent({ type: 'emote', emoteId: emId });
+          }
+        } else if (qtBtn) {
+          const idx = Number(qtBtn.dataset.quickTaunt);
+          const txt = QUICK_TAUNTS[idx];
+          if (!txt) return;
+          showComicBubble(false, { image: 'ui/default_avatar.svg', speaker: 'SEN', text: txt, emoteOnly: false });
+          if (game && game.isOnline && window.OnlineRoom) {
+            window.OnlineRoom.sendEvent({ type: 'quick_taunt', tauntIdx: idx });
+          }
         }
       });
     }
   }
 
-  function showTauntBubble(taunt) {
-    if (!hud.tauntBubble) return;
-    if (tauntTimerId) clearTimeout(tauntTimerId);
-    hud.tauntBubbleImg.src = encodeURI(taunt.image);
-    hud.tauntBubbleImg.alt = taunt.speaker;
-    hud.tauntBubbleSpeaker.textContent = taunt.speaker;
-    hud.tauntBubbleText.textContent = `"${taunt.text}"`;
-    hud.tauntBubble.hidden = false;
-    tauntTimerId = setTimeout(() => {
-      if (hud.tauntBubble) hud.tauntBubble.hidden = true;
-      tauntTimerId = null;
-    }, 3000);
-  }
+  function showComicBubble(isOpponent, { image, speaker, text, emoteOnly }) {
+    const bubbleEl = isOpponent ? hud.oppTauntBubble : hud.tauntBubble;
+    const imgEl = isOpponent ? hud.oppTauntBubbleImg : hud.tauntBubbleImg;
+    const spkEl = isOpponent ? hud.oppTauntBubbleSpeaker : hud.tauntBubbleSpeaker;
+    const txtEl = isOpponent ? hud.oppTauntBubbleText : hud.tauntBubbleText;
+    if (!bubbleEl) return;
 
-  function showOpponentTauntBubble(taunt) {
-    if (!hud.oppTauntBubble) return;
-    if (oppTauntTimerId) clearTimeout(oppTauntTimerId);
-    hud.oppTauntBubbleImg.src = encodeURI(taunt.image);
-    hud.oppTauntBubbleImg.alt = taunt.speaker;
-    hud.oppTauntBubbleSpeaker.textContent = `RAKİP • ${taunt.speaker}`;
-    hud.oppTauntBubbleText.textContent = `"${taunt.text}"`;
-    hud.oppTauntBubble.hidden = false;
-    oppTauntTimerId = setTimeout(() => {
-      if (hud.oppTauntBubble) hud.oppTauntBubble.hidden = true;
-      oppTauntTimerId = null;
+    if (isOpponent) {
+      if (oppTauntTimerId) clearTimeout(oppTauntTimerId);
+    } else {
+      if (tauntTimerId) clearTimeout(tauntTimerId);
+    }
+
+    bubbleEl.classList.toggle('taunt-bubble--emote-only', Boolean(emoteOnly));
+    if (imgEl) {
+      imgEl.src = encodeURI(image || 'ui/default_avatar.svg');
+      imgEl.hidden = !image;
+    }
+    if (spkEl) spkEl.textContent = speaker || '';
+    if (txtEl) {
+      txtEl.textContent = text ? `"${text}"` : '';
+      txtEl.hidden = !text;
+    }
+
+    // Pop-in animasyonunu yeniden tetikle
+    bubbleEl.hidden = true;
+    void bubbleEl.offsetWidth;
+    bubbleEl.hidden = false;
+
+    const timer = setTimeout(() => {
+      bubbleEl.hidden = true;
     }, 3000);
+    if (isOpponent) oppTauntTimerId = timer;
+    else tauntTimerId = timer;
   }
 
   /* =========================================================
