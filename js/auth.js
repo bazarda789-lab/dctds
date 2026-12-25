@@ -45,6 +45,8 @@
     user.heroCards = { ...fresh.heroCards, ...(user.heroCards || {}) };
     if (!Array.isArray(user.unlockedTowers)) user.unlockedTowers = [];
     if (!Array.isArray(user.claimedTrophyRewards)) user.claimedTrophyRewards = [];
+    if (!Array.isArray(user.unlockedSkins)) user.unlockedSkins = [];
+    if (!user.equippedSkins || typeof user.equippedSkins !== 'object') user.equippedSkins = {};
     if (typeof user.level !== 'number') user.level = 1;
     if (typeof user.trophies !== 'number') user.trophies = 0;
     if (typeof user.gold !== 'number') user.gold = 500;

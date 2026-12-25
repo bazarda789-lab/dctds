@@ -5,6 +5,9 @@
   'use strict';
 
   const HEROES = (window.TDData && window.TDData.heroes) || [];
+  const SKINS = (window.TDData && window.TDData.skins) || [];
+  const SKIN_REFUNDS = (window.TDData && window.TDData.skinRarityRefund) || { common: 25, rare: 50, epic: 75, legendary: 100 };
+  const SKIN_RARITY_META = (window.TDData && window.TDData.skinRarityMeta) || {};
   const TOWERS = (window.TDData && window.TDData.towers) || [];
   const MAPS = (window.TDData && window.TDData.maps) || [];
   const MAX_LOADOUT = 3;
@@ -17,8 +20,10 @@
   ];
 
   const PACKS = {
-    standard: { name: 'Standart Askeri Sandık', cost: 200, cardCount: 3, image: 'ui/standard_pack.png' },
-    epic:     { name: 'Destansı Ekip Sandığı',  cost: 500, cardCount: 8, image: 'ui/epic_pack.png' }
+    standard:      { name: 'Standart Kart Kasası',    cost: 200, kind: 'cards', lanes: 1, cardCounts: [3],       image: 'ui/standard_pack.png' },
+    epic:          { name: 'Destansı Kart Kasası',    cost: 500, kind: 'cards', lanes: 3, cardCounts: [3, 3, 2], image: 'ui/epic_pack.png' },
+    skin_standard: { name: 'Standart Kostüm Kasası',  cost: 250, kind: 'skins', lanes: 1, highOdds: false,       image: 'ui/standard_pack.png' },
+    skin_epic:     { name: 'Destansı Kostüm Kasası',  cost: 650, kind: 'skins', lanes: 3, highOdds: true,        image: 'ui/epic_pack.png' }
   };
 
   const TROPHY_ROAD_MILESTONES = [
@@ -57,8 +62,33 @@
       heroLevels,
       heroCards,
       unlockedTowers: [],
-      claimedTrophyRewards: []
+      claimedTrophyRewards: [],
+      unlockedSkins: [],
+      equippedSkins: {}
     };
+  }
+
+  function isSkinUnlocked(skinId) {
+    return Array.isArray(account.unlockedSkins) && account.unlockedSkins.includes(skinId);
+  }
+
+  function getEquippedSkin(heroId) {
+    if (!account || !account.equippedSkins) return null;
+    const skinId = account.equippedSkins[heroId];
+    if (!skinId || !isSkinUnlocked(skinId)) return null;
+    return SKINS.find((s) => s.id === skinId && s.heroId === heroId) || null;
+  }
+
+  function getHeroDisplayImage(hero) {
+    if (!hero) return '';
+    const skin = getEquippedSkin(hero.id);
+    return skin ? skin.image : hero.image;
+  }
+
+  function getHeroDisplayName(hero) {
+    if (!hero) return '';
+    const skin = getEquippedSkin(hero.id);
+    return skin ? skin.name : hero.name;
   }
 
   function isTowerUnlocked(towerId) {
@@ -283,9 +313,9 @@
     shopModal: document.getElementById('shop-modal'),
     packOpeningOverlay: document.getElementById('pack-opening-overlay'),
     packFlashBurst: document.getElementById('pack-flash-burst'),
-    packShakeStage: document.getElementById('pack-shake-stage'),
-    packShakeImg: document.getElementById('pack-shake-img'),
-    packRevealStage: document.getElementById('pack-reveal-stage'),
+    rouletteEyebrow: document.getElementById('roulette-eyebrow'),
+    rouletteLanes: document.getElementById('roulette-lanes'),
+    rouletteSummary: document.getElementById('roulette-summary'),
     packRevealTitle: document.getElementById('pack-reveal-title'),
     packCardsReveal: document.getElementById('pack-cards-reveal'),
     packCollectBtn: document.getElementById('pack-collect-btn'),
@@ -634,10 +664,12 @@
 
     const lvl = getHeroLevel(hero.id);
     const isPassive = hero.ability.kind === 'passive';
+    const displayImg = getHeroDisplayImage(hero);
+    const displayName = getHeroDisplayName(hero);
     dom.showcaseCodename.textContent = `${hero.codename} • LV.${lvl} • $${hero.cost}`;
     dom.showcaseRole.textContent = `${hero.role} • ${hero.roleTag}`;
-    dom.showcaseHeroAvatar.innerHTML = `<img src="${encodeURI(hero.image)}" alt="${hero.name}">`;
-    dom.showcaseHeroName.textContent = hero.name;
+    dom.showcaseHeroAvatar.innerHTML = `<img src="${encodeURI(displayImg)}" alt="${displayName}">`;
+    dom.showcaseHeroName.textContent = displayName;
     dom.showcaseHeroBio.textContent = hero.bio;
 
     dom.showcaseAbilityKind.textContent = isPassive ? 'PASİF YETENEK' : 'AKTİF YETENEK';
@@ -714,7 +746,7 @@
           <div class="hero-card-visual">
             ${isSelected ? '<span class="hero-card-equipped-tag">SEÇİLİ</span>' : ''}
             <span class="hero-card-cost">LV.${lvl}</span>
-            <img src="${encodeURI(hero.image)}" alt="${hero.name}" loading="lazy">
+            <img src="${encodeURI(getHeroDisplayImage(hero))}" alt="${hero.name}" loading="lazy">
           </div>
           <div>
             <div class="hero-card-title">${hero.name}</div>
@@ -748,21 +780,62 @@
     const canUpgrade = cards >= req.cardsNeeded && account.gold >= req.goldCost;
     const pct = Math.min(100, Math.round((cards / req.cardsNeeded) * 100));
 
+    const equippedSkin = getEquippedSkin(hero.id);
+    const heroSkins = SKINS.filter((s) => s.heroId === hero.id);
+    const skinPanelHtml = `
+      <div class="skin-selector-box">
+        <div class="skin-selector-head">
+          <span class="skin-selector-title">🎭 KOSTÜM SEÇ (${heroSkins.filter((s) => isSkinUnlocked(s.id)).length}/${heroSkins.length} Açık)</span>
+        </div>
+        <div class="skin-options-row">
+          <button
+            type="button"
+            class="skin-opt-btn ${!equippedSkin ? 'skin-opt-btn--active' : ''}"
+            data-equip-skin-hero="${hero.id}"
+            data-equip-skin-id=""
+          >
+            <img src="${encodeURI(hero.image)}" alt="Varsayılan">
+            <span>Varsayılan</span>
+          </button>
+          ${heroSkins
+            .map((s) => {
+              const owned = isSkinUnlocked(s.id);
+              const isAct = Boolean(equippedSkin && equippedSkin.id === s.id);
+              return `
+                <button
+                  type="button"
+                  class="skin-opt-btn skin-opt-btn--${s.rarity} ${isAct ? 'skin-opt-btn--active' : ''} ${owned ? '' : 'skin-opt-btn--locked'}"
+                  data-equip-skin-hero="${hero.id}"
+                  data-equip-skin-id="${s.id}"
+                  title="${owned ? s.description : 'Kilitli — Kostüm Kasasından çıkar!'}"
+                >
+                  <img src="${encodeURI(s.image)}" alt="${s.name}">
+                  <span>${owned ? s.name : `🔒 ${s.name}`}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+        ${equippedSkin && equippedSkin.vfxNote ? `<p class="skin-vfx-note">✨ ${equippedSkin.vfxNote}</p>` : ''}
+      </div>
+    `;
+
     dom.heroDetailPanel.innerHTML = `
       <div class="detail-top">
         <div class="detail-portrait">
-          <img src="${encodeURI(hero.image)}" alt="${hero.name}">
+          <img src="${encodeURI(getHeroDisplayImage(hero))}" alt="${getHeroDisplayName(hero)}">
         </div>
         <div>
           <div class="detail-badges">
             <span class="codename-badge">LV.${lvl}</span>
             <span class="detail-cost-pill">Maç: $${hero.cost}</span>
           </div>
-          <h3 class="detail-name">${hero.name}</h3>
+          <h3 class="detail-name">${getHeroDisplayName(hero)}</h3>
           <span class="detail-role">${hero.role} • ${hero.roleTag}</span>
           <p class="detail-bio">${hero.bio}</p>
         </div>
       </div>
+      ${skinPanelHtml}
 
       <div class="detail-stats-grid">
         <div class="detail-stat-card">
@@ -903,13 +976,42 @@
   }
 
   /* =========================================================
-     PAKET SATIN ALMA & 3D FLIP AÇILMA ANİMASYONU
+     CS:GO / CS2 TARZI DÖNEN ŞERİT KASA AÇILIM ANİMASYONU
      ========================================================= */
   let packAnimTimers = [];
+  let rouletteRafId = null;
 
   function clearPackTimers() {
     packAnimTimers.forEach((id) => clearTimeout(id));
     packAnimTimers = [];
+    if (rouletteRafId) {
+      cancelAnimationFrame(rouletteRafId);
+      rouletteRafId = null;
+    }
+  }
+
+  function rollWeightedSkin(highOdds) {
+    const r = Math.random();
+    let targetRarity = 'common';
+    if (highOdds) {
+      if (r < 0.20) targetRarity = 'legendary';
+      else if (r < 0.55) targetRarity = 'epic';
+      else if (r < 0.88) targetRarity = 'rare';
+      else targetRarity = 'common';
+    } else {
+      if (r < 0.06) targetRarity = 'legendary';
+      else if (r < 0.23) targetRarity = 'epic';
+      else if (r < 0.55) targetRarity = 'rare';
+      else targetRarity = 'common';
+    }
+    const pool = SKINS.filter((s) => s.rarity === targetRarity);
+    if (pool.length > 0) return pool[Math.floor(Math.random() * pool.length)];
+    return SKINS[Math.floor(Math.random() * SKINS.length)];
+  }
+
+  function getHeroRarityForCard(idx) {
+    const map = ['common', 'rare', 'epic', 'legendary'];
+    return map[idx % map.length];
   }
 
   function buyAndOpenPack(packKey, isFree = false) {
@@ -925,79 +1027,203 @@
     }
     playAudio('buy_sell');
 
-    // Rastgele kahraman kartlarını çek ve grupla
-    const pulledCounts = {};
-    for (let i = 0; i < pack.cardCount; i += 1) {
-      const h = HEROES[Math.floor(Math.random() * HEROES.length)];
-      pulledCounts[h.id] = (pulledCounts[h.id] || 0) + 1;
-      account.heroCards[h.id] = (account.heroCards[h.id] || 0) + 1;
+    const laneCount = pack.lanes || 1;
+    const laneResults = [];
+
+    if (pack.kind === 'cards') {
+      const counts = pack.cardCounts || [3];
+      for (let l = 0; l < laneCount; l += 1) {
+        const heroIdx = Math.floor(Math.random() * HEROES.length);
+        const h = HEROES[heroIdx];
+        const qty = counts[l] || 2;
+        account.heroCards[h.id] = (account.heroCards[h.id] || 0) + qty;
+        laneResults.push({
+          kind: 'card',
+          hero: h,
+          count: qty,
+          name: h.name,
+          sub: `+${qty} KART`,
+          image: getHeroDisplayImage(h),
+          rarity: qty >= 3 ? 'epic' : 'rare',
+          rarityLabel: `+${qty} KART`
+        });
+      }
+    } else {
+      if (!Array.isArray(account.unlockedSkins)) account.unlockedSkins = [];
+      for (let l = 0; l < laneCount; l += 1) {
+        const skin = rollWeightedSkin(Boolean(pack.highOdds));
+        const isDuplicate = account.unlockedSkins.includes(skin.id);
+        let refundGold = 0;
+        if (isDuplicate) {
+          refundGold = SKIN_REFUNDS[skin.rarity] || 25;
+          account.gold += refundGold;
+        } else {
+          account.unlockedSkins.push(skin.id);
+        }
+        laneResults.push({
+          kind: 'skin',
+          skin,
+          name: skin.name,
+          sub: isDuplicate ? `ZATEN VAR (+${refundGold}🪙)` : skin.rarityLabel.toUpperCase(),
+          image: skin.image,
+          rarity: skin.rarity,
+          rarityLabel: (SKIN_RARITY_META[skin.rarity] && SKIN_RARITY_META[skin.rarity].label) || skin.rarityLabel,
+          isDuplicate,
+          refundGold
+        });
+      }
     }
+
     saveAccount();
     renderAccountBar();
 
-    const entries = Object.entries(pulledCounts).map(([heroId, count]) => ({
-      hero: HEROES.find((h) => h.id === heroId),
-      count
-    }));
-
-    // Paket Açılma Seremonisi
+    // CS:GO / CS2 Tarzı Yatay Dönen Şerit Animasyonu
     clearPackTimers();
     dom.shopModal.hidden = true;
     if (dom.trophyRoadModal) dom.trophyRoadModal.hidden = true;
-    dom.packShakeImg.src = pack.image;
-    dom.packShakeStage.hidden = false;
-    dom.packRevealStage.hidden = true;
     dom.packFlashBurst.classList.remove('pack-flash-burst--active');
+    dom.rouletteSummary.hidden = true;
+    dom.rouletteEyebrow.textContent = laneCount === 3 ? '3 ŞERİTLİ DESTANSI KASA AÇILIYOR...' : 'KASA AÇILIYOR...';
+    dom.packRevealTitle.textContent = pack.name.toUpperCase();
     dom.packOpeningOverlay.hidden = false;
 
+    const ITEM_STEP = 120; // 112px kart + 8px gap
+    const WIN_INDEX = 44;
+    const TOTAL_ITEMS = 54;
+
+    // 3 şeritli Destansı kasalarda durma sırası:
+    // 1) En üst (index 0): 3.0 sn  2) En alt (index 2): 4.2 sn  3) Orta (index 1): 5.8 sn (en heyecanlı final!)
+    const durationsMs = laneCount === 3 ? [3000, 5800, 4200] : [3800];
+
+    const lanesHtml = laneResults
+      .map((res, laneIdx) => {
+        const itemsHtml = [];
+        for (let i = 0; i < TOTAL_ITEMS; i += 1) {
+          let item;
+          if (i === WIN_INDEX) {
+            item = res;
+          } else if (pack.kind === 'skins') {
+            const rndSkin = SKINS[Math.floor(Math.random() * SKINS.length)];
+            item = {
+              name: rndSkin.name,
+              sub: rndSkin.rarityLabel.toUpperCase(),
+              image: rndSkin.image,
+              rarity: rndSkin.rarity
+            };
+          } else {
+            const hIdx = Math.floor(Math.random() * HEROES.length);
+            const rndHero = HEROES[hIdx];
+            item = {
+              name: rndHero.name,
+              sub: 'KART',
+              image: getHeroDisplayImage(rndHero),
+              rarity: getHeroRarityForCard(hIdx)
+            };
+          }
+          itemsHtml.push(`
+            <div class="roulette-item roulette-item--${item.rarity}">
+              <img src="${encodeURI(item.image)}" alt="${item.name}">
+              <span class="roulette-item-name">${item.name}</span>
+              <span class="roulette-item-sub">${item.sub}</span>
+            </div>
+          `);
+        }
+
+        return `
+          <div class="roulette-lane-wrap" id="roulette-lane-wrap-${laneIdx}">
+            <div class="roulette-marker" aria-hidden="true"></div>
+            <div class="roulette-track" id="roulette-track-${laneIdx}">
+              ${itemsHtml.join('')}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    dom.rouletteLanes.innerHTML = lanesHtml;
     playAudio('pack_shake');
 
-    // 1.1 sn sonra ışık patlamasıyla sandık açılır
-    packAnimTimers.push(
-      setTimeout(() => {
-        playAudio('pack_open');
-        dom.packFlashBurst.classList.add('pack-flash-burst--active');
+    const laneStates = laneResults.map((res, idx) => {
+      const wrapEl = document.getElementById(`roulette-lane-wrap-${idx}`);
+      const trackEl = document.getElementById(`roulette-track-${idx}`);
+      const containerW = (wrapEl && wrapEl.clientWidth) || 920;
+      const jitter = (Math.random() - 0.5) * 44; // İbre kartın ortasına yakın doğal yerde dursun
+      const targetX = WIN_INDEX * ITEM_STEP + 56 + 8 - containerW / 2 + jitter;
+      return {
+        wrapEl,
+        trackEl,
+        targetX: Math.max(0, targetX),
+        duration: durationsMs[idx] || 3800,
+        lastTickIdx: -1,
+        stopped: false
+      };
+    });
 
+    const startMs = performance.now();
+
+    function stepRoulette(now) {
+      let allDone = true;
+      laneStates.forEach((ls) => {
+        const elapsed = now - startMs;
+        const p = Math.min(1, elapsed / ls.duration);
+        const eased = 1 - Math.pow(1 - p, 4);
+        const curX = ls.targetX * eased;
+        if (ls.trackEl) {
+          ls.trackEl.style.transform = `translate3d(${-curX.toFixed(1)}px, 0, 0)`;
+        }
+
+        const tickIdx = Math.floor(curX / ITEM_STEP);
+        if (tickIdx !== ls.lastTickIdx && p < 0.995) {
+          ls.lastTickIdx = tickIdx;
+          playAudio('ui_hover');
+        }
+
+        if (p < 1) {
+          allDone = false;
+        } else if (!ls.stopped) {
+          ls.stopped = true;
+          if (ls.wrapEl) ls.wrapEl.classList.add('roulette-lane-wrap--stopped');
+          playAudio('pack_open');
+        }
+      });
+
+      if (!allDone) {
+        rouletteRafId = requestAnimationFrame(stepRoulette);
+      } else {
+        rouletteRafId = null;
+        dom.packFlashBurst.classList.add('pack-flash-burst--active');
+        playAudio('upgrade');
+        dom.rouletteEyebrow.textContent = '★ KASA AÇILDI! ÖDÜLLERİN ★';
+
+        dom.packCardsReveal.innerHTML = laneResults
+          .map(
+            (r) => `
+            <div class="roulette-reward-card roulette-reward-card--${r.rarity}">
+              <span class="roulette-reward-badge">${r.rarityLabel}</span>
+              <img src="${encodeURI(r.image)}" alt="${r.name}">
+              <span class="roulette-reward-title">${r.name}</span>
+              ${
+                r.isDuplicate
+                  ? `<span class="roulette-dup-tag">ZATEN VAR! +${r.refundGold} ALTIN İADE</span>`
+                  : r.kind === 'skin'
+                    ? `<span class="roulette-dup-tag" style="background:rgba(34,197,94,0.2);border-color:#22c55e;color:#86efac;">YENİ KOSTÜM AÇILDI!</span>`
+                    : `<span class="roulette-dup-tag" style="background:rgba(56,189,248,0.2);border-color:#38bdf8;color:#bae6fd;">+${r.count} KART EKLENDİ</span>`
+              }
+            </div>
+          `
+          )
+          .join('');
+
+        dom.rouletteSummary.hidden = false;
         packAnimTimers.push(
           setTimeout(() => {
             dom.packFlashBurst.classList.remove('pack-flash-burst--active');
-            dom.packShakeStage.hidden = true;
-            dom.packRevealStage.hidden = false;
-            dom.packRevealTitle.textContent = `${pack.name} — ${pack.cardCount} Kart!`;
-
-            dom.packCardsReveal.innerHTML = entries
-              .map(
-                ({ hero, count }, idx) => `
-                  <div class="flip-card" data-flip-idx="${idx}">
-                    <div class="flip-card-inner">
-                      <div class="flip-card-face flip-card-back">
-                        <img src="ui/card_back.png" alt="Kart Arkası">
-                      </div>
-                      <div class="flip-card-face flip-card-front">
-                        <span class="flip-card-count">+${count} KART</span>
-                        <img class="flip-card-hero-img" src="${encodeURI(hero.image)}" alt="${hero.name}">
-                        <span class="flip-card-hero-name">${hero.name}</span>
-                      </div>
-                    </div>
-                  </div>
-                `
-              )
-              .join('');
-
-            // Kartları tek tek 3D flip ile çevir
-            const cards = dom.packCardsReveal.querySelectorAll('.flip-card');
-            cards.forEach((cardEl, idx) => {
-              packAnimTimers.push(
-                setTimeout(() => {
-                  cardEl.classList.add('flip-card--flipped');
-                  playAudio('card_flip');
-                }, 260 + idx * 240)
-              );
-            });
-          }, 180)
+          }, 320)
         );
-      }, 1100)
-    );
+      }
+    }
+
+    rouletteRafId = requestAnimationFrame(stepRoulette);
   }
 
   /* =========================================================
@@ -1378,9 +1604,9 @@
 
     const hero = getSelectedHero();
     if (hero) {
-      dom.loadingHeroImg.src = encodeURI(hero.image);
-      dom.loadingHeroImg.alt = hero.name;
-      dom.loadingHeroName.textContent = hero.name;
+      dom.loadingHeroImg.src = encodeURI(getHeroDisplayImage(hero));
+      dom.loadingHeroImg.alt = getHeroDisplayName(hero);
+      dom.loadingHeroName.textContent = getHeroDisplayName(hero);
       const vsText = onlineMatch ? `VS ${onlineMatch.opponentUsername}` : "BOT'A KARŞI";
       dom.loadingHeroRole.textContent = `LV.${getHeroLevel(hero.id)} • ${vsText}${chosenMap ? ` • ${chosenMap.name}` : ''}`;
     }
@@ -1420,8 +1646,10 @@
 
         if (window.BattleScene && dom.battleCanvasContainer) {
           const selectedHero = getSelectedHero();
+          const selectedSkin = selectedHero ? getEquippedSkin(selectedHero.id) : null;
           window.BattleScene.init(dom.battleCanvasContainer, {
             hero: selectedHero,
+            heroSkin: selectedSkin,
             heroLevel: selectedHero ? getHeroLevel(selectedHero.id) : 1,
             towers: getSelectedTowers(),
             map: chosenMap,
@@ -1857,6 +2085,28 @@
     });
 
     dom.heroDetailPanel.addEventListener('click', (e) => {
+      const skinBtn = e.target.closest('[data-equip-skin-hero]');
+      if (skinBtn) {
+        const heroId = skinBtn.dataset.equipSkinHero;
+        const skinId = skinBtn.dataset.equipSkinId || '';
+        if (skinId && !isSkinUnlocked(skinId)) {
+          showToast('Bu kostüm kilitli! Dükkandan Kostüm Kasası açarak kazanabilirsin.', 'warn');
+          return;
+        }
+        if (!account.equippedSkins || typeof account.equippedSkins !== 'object') {
+          account.equippedSkins = {};
+        }
+        if (skinId) account.equippedSkins[heroId] = skinId;
+        else delete account.equippedSkins[heroId];
+        saveAccount();
+        playAudio('ui_click');
+        renderHeroShowcase();
+        renderHeroesModal();
+        const sObj = skinId ? SKINS.find((s) => s.id === skinId) : null;
+        showToast(sObj ? `${sObj.name} kostümü giyildi!` : 'Varsayılan görünüm seçildi.');
+        return;
+      }
+
       const upBtn = e.target.closest('[data-upgrade-hero-id]');
       if (upBtn && !upBtn.disabled) {
         const heroId = upBtn.dataset.upgradeHeroId;

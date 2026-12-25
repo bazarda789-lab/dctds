@@ -9,12 +9,14 @@
   const ZOMBIES_DATA = () => (window.TDData && window.TDData.zombies) || [];
   const TOWERS_DATA = () => (window.TDData && window.TDData.towers) || [];
   const HEROES_DATA = () => (window.TDData && window.TDData.heroes) || [];
+  const SKINS_DATA = () => (window.TDData && window.TDData.skins) || [];
   const AUDIO = () => window.GameAudio;
 
   const MAPS_DATA = () => (window.TDData && window.TDData.maps) || [];
   const MORTAR_SHELL_PATH = 'projectiles/mortar_shell.png';
   const POKER_CARD_PATH = 'projectiles/poker_card.png';
   const BRIEFCASE_PATH = 'projectiles/briefcase.png';
+  const BEER_BOTTLE_PATH = 'projectiles/beer_bottle.png';
   const PUNCH_EFFECT_PATH = 'projectiles/punch_effect.png';
   const WRENCH_PATH = 'projectiles/wrench.png';
   const DONER_PATH = 'projectiles/doner.png';
@@ -487,7 +489,7 @@
     });
   }
 
-  function spawnOffmapLaser(fromU, fromV, toU, toV, color = '#ef4444', duration = 0.38) {
+  function spawnOffmapLaser(fromU, fromV, toU, toV, color = '#ef4444', duration = 0.38, isHitmanGoldRed = false) {
     game.effects.push({
       type: 'offmap_laser',
       fromU,
@@ -495,6 +497,7 @@
       toU,
       toV,
       color,
+      isHitmanGoldRed,
       age: 0,
       duration
     });
@@ -884,18 +887,26 @@
   /* =========================================================
      BİRİM YERLEŞTİRME, YÜKSELTME & SATIŞ
      ========================================================= */
+  function getUnitDisplayImage(u) {
+    if (!u) return '';
+    if (u.isHero) return (u.skin && u.skin.image) || u.def.image;
+    return (u.computed && u.computed.image) || u.def.image;
+  }
+
   function placeUnit(def, isHero, u, v, side) {
     const computed = isHero ? null : computeTowerStats(def, 1);
     // Teknoloji Uzmanı Dodi Kimyası: Radar kulelerinin menzili +%30 artar
     if (!isHero && side === 'player' && def.id === 'tower-radar' && hasPlayerHeroId('hero-teknoloji-uzmani-dodi')) {
       computed.range *= 1.3;
     }
-    const imgPath = isHero ? def.image : computed.image;
+    const skin = isHero && side === 'player' ? game.selectedHeroSkin || null : null;
+    const imgPath = isHero ? (skin ? skin.image : def.image) : computed.image;
     getImage(imgPath);
 
     const unit = {
       uid: ++game.uidCounter,
       def,
+      skin,
       isHero,
       side,
       u,
@@ -940,6 +951,7 @@
       .filter((u) => u.side === 'player')
       .map((u) => ({
         id: u.def.id,
+        skinId: u.skin ? u.skin.id : null,
         isHero: u.isHero,
         level: u.level,
         u: Number(u.u.toFixed(4)),
@@ -956,18 +968,21 @@
 
     const allTowers = TOWERS_DATA();
     const allHeroes = HEROES_DATA();
+    const allSkins = SKINS_DATA();
 
     remoteUnits.forEach((ru) => {
       const def = ru.isHero
         ? allHeroes.find((h) => h.id === ru.id)
         : allTowers.find((t) => t.id === ru.id);
       if (!def) return;
+      const skin = ru.isHero && ru.skinId ? allSkins.find((s) => s.id === ru.skinId) || null : null;
       const computed = ru.isHero ? null : computeTowerStats(def, ru.level || 1);
-      const imgPath = ru.isHero ? def.image : computed.image;
+      const imgPath = ru.isHero ? (skin ? skin.image : def.image) : computed.image;
       getImage(imgPath);
       game.units.push({
         uid: ++game.uidCounter,
         def,
+        skin,
         isHero: Boolean(ru.isHero),
         side: 'bot',
         u: 1 - ru.u,
@@ -1060,8 +1075,8 @@
 
     if (unit.damageDealt > 0) {
       game.soldUnitRecords.push({
-        name: unit.def.name,
-        image: unit.isHero ? unit.def.image : unit.computed.image,
+        name: unit.isHero && unit.skin ? unit.skin.name : unit.def.name,
+        image: getUnitDisplayImage(unit),
         damageDealt: unit.damageDealt,
         kills: unit.kills || 0
       });
@@ -1098,7 +1113,7 @@
       return;
     }
 
-    const imgPath = u.isHero ? u.def.image : u.computed.image;
+    const imgPath = getUnitDisplayImage(u);
     const tierText = u.isHero
       ? `KAHRAMAN • ${u.def.role}`
       : `Kademe ${u.level} / 3 • ${u.computed.tierName}`;
@@ -1277,17 +1292,21 @@
       notify('Protein Tozu Kutusu! Devasa yumruk iniyor — tüm zombilerin canı %30 azaldı!');
     } else if (hero.id === 'hero-bazrcan' && targetArg) {
       playSfx('bazrcan_snipe');
-      // Harita dışından (köşe dışından) kalın parlak kırmızı lazer ışını + patlama + screen shake!
+      // Harita dışından keskin nişancı lazeri (Hitman Bazrcan Efsanevi: kalın altın-kırmızı suikast lazeri + kıvılcım!)
+      const isHitman = Boolean(heroUnit.skin && heroUnit.skin.id === 'skin-bazrcan-hitman');
       const offOriginU = targetArg.u < 0.25 ? -0.05 : 1.05;
       const offOriginV = -0.06;
-      spawnOffmapLaser(offOriginU, offOriginV, targetArg.u, targetArg.v, '#ef4444', 0.38);
-      spawnRingEffect(targetArg.u, targetArg.v, 0.068, '#ef4444', 0.45);
+      spawnOffmapLaser(offOriginU, offOriginV, targetArg.u, targetArg.v, isHitman ? '#f59e0b' : '#ef4444', isHitman ? 0.46 : 0.38, isHitman);
+      spawnRingEffect(targetArg.u, targetArg.v, isHitman ? 0.082 : 0.068, isHitman ? '#fbbf24' : '#ef4444', 0.48);
       spawnSmokeBurst(targetArg.u, targetArg.v, '#ef4444', 12, 0.055);
-      triggerScreenShake(0.35, 11);
+      if (isHitman) {
+        spawnSmokeBurst(targetArg.u, targetArg.v, '#fbbf24', 14, 0.07);
+      }
+      triggerScreenShake(isHitman ? 0.42 : 0.35, isHitman ? 13 : 11);
       heroUnit.damageDealt = (heroUnit.damageDealt || 0) + targetArg.hp + (targetArg.shieldHp || 0);
       heroUnit.kills = (heroUnit.kills || 0) + 1;
       killZombie(targetArg);
-      notify('Harita Dışı Nişancı Desteği! Hedef tek lazerle yok edildi!');
+      notify(isHitman ? '🎯 Hitman Suikast Lazeri! Hedef anında yok edildi!' : 'Harita Dışı Nişancı Desteği! Hedef tek lazerle yok edildi!');
     } else if (hero.id === 'hero-kumarbaz-cekmen') {
       playSfx('ability_buff');
       game.globalBuffs.botEcoDebuffTimer = ab.duration;
@@ -1748,9 +1767,17 @@
         });
       }
     } else if (u.def.id === 'hero-is-adami-mencik') {
-      // İş Adamı Mencik: Havada takla atan evrak çantası (briefcase.png)
+      // Efsanevi Ayyaş Mencik: Çanta yerine dönen Bira Şişesi + köpük/cam sıçrama efekti!
+      const isAyyas = Boolean(u.skin && u.skin.id === 'skin-mencik-ayyas');
       playSfx('shoot_piyade');
-      spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, BRIEFCASE_PATH, 30, 15, 0.24);
+      if (isAyyas) {
+        spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, BEER_BOTTLE_PATH, 30, 18, 0.24);
+        spawnSmokeBurst(target.u, target.v, '#f8fafc', 6, 0.032);
+        spawnSmokeBurst(target.u, target.v, '#84cc16', 5, 0.036);
+        spawnRingEffect(target.u, target.v, 0.028, '#fef08a', 0.26);
+      } else {
+        spawnSpinningSpriteProjectile(muzzle.u, muzzle.v, target.u, target.v, BRIEFCASE_PATH, 30, 15, 0.24);
+      }
       damageZombie(target, dmg, { sourceUnit: u });
     } else if (u.def.id === 'hero-mekanik-akif') {
       // Mekanik Akif: Havada dönen İngiliz anahtarı (wrench.png)
@@ -1803,8 +1830,15 @@
       spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#facc15', 3.2, 0.08, true);
       damageZombie(target, dmg, { sourceUnit: u, armorPierce: true });
     } else {
+      const isHitman = u.def.id === 'hero-bazrcan' && Boolean(u.skin && u.skin.id === 'skin-bazrcan-hitman');
       playSfx(u.def.id === 'hero-bazrcan' ? 'shoot_sniper' : 'shoot_piyade');
-      spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#fde047', 2.4, 0.072, true);
+      if (isHitman) {
+        // Efsanevi Hitman Bazrcan: Gümüş-altın susturuculu izli mermi
+        spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#fbbf24', 2.9, 0.08, true);
+        spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#e2e8f0', 1.6, 0.06, true);
+      } else {
+        spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#fde047', 2.4, 0.072, true);
+      }
       damageZombie(target, dmg, { sourceUnit: u });
     }
   }
@@ -1871,8 +1905,8 @@
         // 1. Turda $50, sonraki her turda +$25 artan sabit pasif gelir (50, 75, 100, 125...)
         const bonus = 50 + (game.round - 1) * 25;
         game.playerCash += bonus;
-        // Mencik aktif/tur sonu görsel efekti: büyüyen parlak briefcase.png + altın dolar partikülleri
-        spawnHeroPopVfx(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.05, BRIEFCASE_PATH, 78, 0.8);
+        const isAyyas = Boolean(game.playerHeroUnit.skin && game.playerHeroUnit.skin.id === 'skin-mencik-ayyas');
+        spawnHeroPopVfx(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.05, isAyyas ? BEER_BOTTLE_PATH : BRIEFCASE_PATH, 78, 0.8);
         spawnSmokeBurst(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.02, '#facc15', 14, 0.065);
         spawnFloatingText(game.playerHeroUnit.u, game.playerHeroUnit.v - 0.06, `+$${bonus}!`, '#facc15');
         notify(`İş Adamı Mencik tur bonusu: +$${bonus}!`);
@@ -2390,8 +2424,8 @@
           ...game.units
             .filter((u) => u.side === 'player')
             .map((u) => ({
-              name: u.def.name,
-              image: u.isHero ? u.def.image : u.computed.image,
+              name: u.isHero && u.skin ? u.skin.name : u.def.name,
+              image: getUnitDisplayImage(u),
               damageDealt: u.damageDealt || 0,
               kills: u.kills || 0
             }))
@@ -2538,7 +2572,7 @@
         ctx.stroke();
         ctx.restore();
 
-        const imgPath = u.isHero ? u.def.image : u.computed.image;
+        const imgPath = getUnitDisplayImage(u);
         const primaryImg = getImage(imgPath);
         const drawImg =
           primaryImg && primaryImg.complete && primaryImg.naturalWidth > 0
@@ -2826,29 +2860,39 @@
         ctx.fill();
         ctx.restore();
       } else if (e.type === 'offmap_laser') {
-        // Bazrcan Harita Dışı Kalın Kırmızı Keskin Nişancı Lazer Işını
+        // Bazrcan Harita Dışı Kalın Keskin Nişancı Lazer Işını (Hitman Efsanevi: çift katmanlı altın-kırmızı suikast lazeri!)
         const x1 = e.fromU * viewW;
         const y1 = e.fromV * viewH;
         const x2 = e.toU * viewW;
         const y2 = e.toV * viewH - 20;
         const alpha = Math.max(0, 1 - t);
-        const beamW = 14 * (1 - t * 0.65);
+        const beamW = (e.isHitmanGoldRed ? 20 : 14) * (1 - t * 0.6);
 
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.lineCap = 'round';
-        ctx.strokeStyle = e.color || '#ef4444';
-        ctx.shadowColor = '#ef4444';
-        ctx.shadowBlur = 24;
+        ctx.strokeStyle = e.isHitmanGoldRed ? '#ef4444' : (e.color || '#ef4444');
+        ctx.shadowColor = e.isHitmanGoldRed ? '#fbbf24' : '#ef4444';
+        ctx.shadowBlur = e.isHitmanGoldRed ? 30 : 24;
         ctx.lineWidth = beamW;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
         ctx.stroke();
 
+        if (e.isHitmanGoldRed) {
+          ctx.shadowBlur = 14;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = Math.max(4, beamW * 0.56);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+
         ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(2, beamW * 0.35);
+        ctx.lineWidth = Math.max(2, beamW * 0.28);
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
@@ -3154,7 +3198,8 @@
       ctx.stroke();
       ctx.restore();
 
-      drawSprite(getImage(def.image), px, py, h, 0.84);
+      const previewImgPath = isHero && game.selectedHeroSkin ? game.selectedHeroSkin.image : def.image;
+      drawSprite(getImage(previewImgPath), px, py, h, 0.84);
     }
 
     ctx.restore();
@@ -3167,11 +3212,13 @@
     const cardsHtml = [];
     if (game.selectedHero) {
       const h = game.selectedHero;
+      const heroImg = game.selectedHeroSkin ? game.selectedHeroSkin.image : h.image;
+      const heroName = game.selectedHeroSkin ? game.selectedHeroSkin.name : h.name;
       cardsHtml.push(`
         <button type="button" class="unit-dock-card unit-dock-card--hero" data-dock-type="hero" data-dock-id="${h.id}">
           <span class="unit-dock-tag" id="hero-dock-tag">KAHRAMAN</span>
-          <img class="unit-dock-thumb" src="${encodeURI(h.image)}" alt="${h.name}">
-          <span class="unit-dock-name">${h.name}</span>
+          <img class="unit-dock-thumb" src="${encodeURI(heroImg)}" alt="${heroName}">
+          <span class="unit-dock-name">${heroName}</span>
           <span class="unit-dock-cost">$${h.cost}</span>
         </button>
       `);
@@ -3801,6 +3848,7 @@
     getImage(MORTAR_SHELL_PATH);
     getImage(POKER_CARD_PATH);
     getImage(BRIEFCASE_PATH);
+    getImage(BEER_BOTTLE_PATH);
     getImage(PUNCH_EFFECT_PATH);
     getImage(WRENCH_PATH);
     getImage(DONER_PATH);
@@ -3828,6 +3876,7 @@
       isOnline,
       onlineMatch: options.onlineMatch || null,
       selectedHero: options.hero || null,
+      selectedHeroSkin: options.heroSkin || null,
       heroLevel: options.heroLevel || 1,
       selectedTowers: options.towers || [],
       playerHp: 150,

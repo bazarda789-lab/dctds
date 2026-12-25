@@ -623,7 +623,7 @@
       <div class="modal-header">
         <div>
           <span class="modal-eyebrow">EKİP KADROSU • İNCELEMEK İÇİN KARTA TIKLA</span>
-          <h2 id="heroes-modal-title" class="modal-title">KAHRAMANLAR (10)</h2>
+          <h2 id="heroes-modal-title" class="modal-title">KAHRAMANLAR (11)</h2>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="heroes-modal" aria-label="Kapat">✕</button>
       </div>
@@ -686,13 +686,13 @@
       </div>
 
       <div class="modal-body">
-        <div class="shop-packs-grid">
+        <div class="shop-packs-grid shop-packs-grid--4">
           <article class="pack-card">
             <div class="pack-visual">
               <img src="ui/standard_pack.png" alt="Standart Askeri Sandık">
             </div>
-            <h3 class="pack-title">Standart Askeri Sandık</h3>
-            <p class="pack-desc">İçinden <strong>3 rastgele kahraman kartı</strong> çıkar. Ekibini hızla güçlendir!</p>
+            <h3 class="pack-title">Standart Kart Kasası</h3>
+            <p class="pack-desc"><strong>1 CS Şeridi</strong> döner — içinden <strong>3 kahraman kartı</strong> çıkar!</p>
             <button type="button" class="btn-buy-pack" data-buy-pack="standard">
               <span>SATIN AL &amp; AÇ</span>
               <strong>🪙 200 Altın</strong>
@@ -700,15 +700,41 @@
           </article>
 
           <article class="pack-card pack-card--epic">
-            <span class="pack-ribbon">EN AVANTAJLI</span>
+            <span class="pack-ribbon">3 ŞERİT</span>
             <div class="pack-visual">
               <img src="ui/epic_pack.png" alt="Destansı Ekip Sandığı">
             </div>
-            <h3 class="pack-title">Destansı Ekip Sandığı</h3>
-            <p class="pack-desc">İçinden <strong>8 rastgele kahraman kartı</strong> çıkar. Yüksek seviye yükseltmeler için ideal!</p>
+            <h3 class="pack-title">Destansı Kart Kasası</h3>
+            <p class="pack-desc"><strong>3 CS Şeridi</strong> aynı anda döner — toplam <strong>8 kahraman kartı</strong>!</p>
             <button type="button" class="btn-buy-pack btn-buy-pack--epic" data-buy-pack="epic">
               <span>SATIN AL &amp; AÇ</span>
               <strong>🪙 500 Altın</strong>
+            </button>
+          </article>
+
+          <article class="pack-card pack-card--skin-std">
+            <span class="pack-ribbon pack-ribbon--skin">KOSTÜM</span>
+            <div class="pack-visual">
+              <img src="ui/standard_pack.png" alt="Standart Kostüm Kasası">
+            </div>
+            <h3 class="pack-title">Standart Kostüm Kasası</h3>
+            <p class="pack-desc"><strong>1 CS Şeridi</strong> döner — <strong>1 Komutan Kostümü</strong> çıkarır! (Aynısı çıkarsa Altın iadesi)</p>
+            <button type="button" class="btn-buy-pack" data-buy-pack="skin_standard">
+              <span>SATIN AL &amp; AÇ</span>
+              <strong>🪙 250 Altın</strong>
+            </button>
+          </article>
+
+          <article class="pack-card pack-card--skin-epic">
+            <span class="pack-ribbon pack-ribbon--legendary">3 ŞERİT • EFSANEVİ</span>
+            <div class="pack-visual">
+              <img src="ui/epic_pack.png" alt="Destansı Kostüm Kasası">
+            </div>
+            <h3 class="pack-title">Destansı Kostüm Kasası</h3>
+            <p class="pack-desc"><strong>3 CS Şeridi</strong> döner — <strong>3 Kostüm</strong> yüksek Destansı &amp; Efsanevi şansıyla!</p>
+            <button type="button" class="btn-buy-pack btn-buy-pack--epic" data-buy-pack="skin_epic">
+              <span>SATIN AL &amp; AÇ</span>
+              <strong>🪙 650 Altın</strong>
             </button>
           </article>
         </div>
@@ -717,20 +743,23 @@
   </div>
 
   <!-- =========================================================
-       PAKET AÇILMA ANİMASYONU OVERLAY (3D KART FLIP)
+       CS:GO / CS2 TARZI DÖNEN ŞERİT KASA AÇILIM OVERLAY
        ========================================================= -->
   <div id="pack-opening-overlay" class="pack-opening-overlay" hidden>
     <div class="pack-flash-burst" id="pack-flash-burst" aria-hidden="true"></div>
 
-    <div class="pack-shake-stage" id="pack-shake-stage">
-      <img id="pack-shake-img" class="pack-shake-img" src="ui/standard_pack.png" alt="Açılan Sandık">
-      <span class="pack-shake-label">SANDIK AÇILIYOR...</span>
-    </div>
+    <div class="roulette-stage" id="roulette-stage">
+      <span class="roulette-eyebrow" id="roulette-eyebrow">KASA AÇILIYOR</span>
+      <h2 class="pack-reveal-title" id="pack-reveal-title">STANDART KOSTÜM KASASI</h2>
 
-    <div class="pack-reveal-stage" id="pack-reveal-stage" hidden>
-      <h2 class="pack-reveal-title" id="pack-reveal-title">KAZANILAN KAHRAMAN KARTLARI</h2>
-      <div class="pack-cards-reveal" id="pack-cards-reveal"></div>
-      <button type="button" id="pack-collect-btn" class="btn-battle-primary btn-battle-small">TOPLA VE DEVAM ET</button>
+      <div id="roulette-lanes" class="roulette-lanes">
+        <!-- JS ile 1 veya 3 adet yatay CS rulet şeridi render edilecek -->
+      </div>
+
+      <div id="roulette-summary" class="roulette-summary" hidden>
+        <div id="pack-cards-reveal" class="roulette-summary-grid"></div>
+        <button type="button" id="pack-collect-btn" class="btn-battle-primary btn-battle-small">TOPLA VE DEVAM ET</button>
+      </div>
     </div>
   </div>
 
@@ -870,6 +899,7 @@
   <script src="js/firebase.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/data/heroes.js"></script>
+  <script src="js/data/skins.js"></script>
   <script src="js/data/towers.js"></script>
   <script src="js/data/zombies.js"></script>
   <script src="js/data/maps.js"></script>

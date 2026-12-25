@@ -4547,3 +4547,325 @@ button {
   border-color: rgba(239, 68, 68, 0.7) !important;
   color: #fca5a5 !important;
 }
+
+
+/* =========================================================
+   KOSTÜM (SKİN) SEÇİCİ, 4 KASA MAĞAZA & CS TARZI ŞERİT AÇILIM
+   ========================================================= */
+.modal-panel--shop {
+  max-width: 1080px;
+}
+
+.shop-packs-grid--4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .shop-packs-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pack-card--skin-std {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+}
+
+.pack-card--skin-epic {
+  border-color: rgba(245, 158, 11, 0.78) !important;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.24);
+}
+
+.pack-ribbon--skin {
+  background: linear-gradient(135deg, #38bdf8, #2563eb) !important;
+  color: #ffffff !important;
+}
+
+.pack-ribbon--legendary {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+  color: #111827 !important;
+}
+
+/* Kahraman Bilgi Panelinde KOSTÜM SEÇ Alanı */
+.skin-selector-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(10, 16, 13, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.skin-selector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.skin-selector-title {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+}
+
+.skin-options-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.skin-opt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(18, 26, 22, 0.9);
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.skin-opt-btn img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.skin-opt-btn--common    { border-color: #94a3b8; }
+.skin-opt-btn--rare      { border-color: #38bdf8; }
+.skin-opt-btn--epic      { border-color: #a855f7; }
+.skin-opt-btn--legendary { border-color: #f59e0b; box-shadow: 0 0 12px rgba(245, 158, 11, 0.32); }
+
+.skin-opt-btn--active {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #22c55e !important;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.42);
+}
+
+.skin-opt-btn--locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.55);
+}
+
+.skin-vfx-note {
+  margin: 7px 0 0;
+  font-size: 0.74rem;
+  color: #fde68a;
+}
+
+/* CS:GO / CS2 Tarzı Yatay Dönen Şerit Kasa Açılımı */
+.roulette-stage {
+  width: min(980px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  z-index: 2;
+}
+
+.roulette-eyebrow {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #fbbf24;
+}
+
+.roulette-lanes {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.roulette-lane-wrap {
+  position: relative;
+  width: 100%;
+  height: 126px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(10, 15, 13, 0.96), rgba(18, 26, 22, 0.96));
+  border: 2px solid rgba(148, 163, 184, 0.32);
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.85), 0 8px 26px rgba(0, 0, 0, 0.55);
+}
+
+.roulette-lane-wrap--stopped {
+  border-color: rgba(245, 158, 11, 0.85);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(245, 158, 11, 0.36);
+}
+
+/* Ortadaki Sabit Dikey Kırmızı/Altın Seçim İbresi */
+.roulette-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, #ef4444, #fbbf24, #ef4444);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.95);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.roulette-marker::before,
+.roulette-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+}
+
+.roulette-marker::before {
+  top: 0;
+  border-top: 10px solid #fbbf24;
+}
+
+.roulette-marker::after {
+  bottom: 0;
+  border-bottom: 10px solid #fbbf24;
+}
+
+.roulette-track {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 8px;
+  padding-left: 8px;
+  will-change: transform;
+}
+
+.roulette-item {
+  width: 112px;
+  height: 104px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(15, 22, 19, 0.95);
+  border: 2px solid #64748b;
+  border-bottom-width: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  text-align: center;
+  gap: 4px;
+}
+
+.roulette-item--common    { border-color: #94a3b8; background: linear-gradient(180deg, rgba(148, 163, 184, 0.14), rgba(15, 22, 19, 0.96)); }
+.roulette-item--rare      { border-color: #38bdf8; background: linear-gradient(180deg, rgba(56, 189, 248, 0.18), rgba(15, 22, 19, 0.96)); }
+.roulette-item--epic      { border-color: #a855f7; background: linear-gradient(180deg, rgba(168, 85, 247, 0.22), rgba(15, 22, 19, 0.96)); }
+.roulette-item--legendary { border-color: #f59e0b; background: linear-gradient(180deg, rgba(245, 158, 11, 0.28), rgba(15, 22, 19, 0.96)); box-shadow: inset 0 0 18px rgba(245, 158, 11, 0.35); }
+
+.roulette-item img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.roulette-item-name {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roulette-item-sub {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.roulette-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.roulette-summary-grid {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.roulette-reward-card {
+  width: 176px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: rgba(13, 19, 16, 0.96);
+  border: 2px solid #94a3b8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  animation: rewardPop 0.35s ease;
+}
+
+.roulette-reward-card--common    { border-color: #94a3b8; }
+.roulette-reward-card--rare      { border-color: #38bdf8; box-shadow: 0 0 16px rgba(56, 189, 248, 0.3); }
+.roulette-reward-card--epic      { border-color: #a855f7; box-shadow: 0 0 18px rgba(168, 85, 247, 0.38); }
+.roulette-reward-card--legendary { border-color: #f59e0b; box-shadow: 0 0 24px rgba(245, 158, 11, 0.55); }
+
+.roulette-reward-card img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.roulette-reward-title {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.roulette-reward-badge {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+.roulette-dup-tag {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+}
+
+@keyframes rewardPop {
+  from { opacity: 0; transform: scale(0.84) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
