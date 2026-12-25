@@ -66,16 +66,18 @@
     <!-- Üst Bar -->
     <header class="top-bar">
       <div class="player-profile">
-        <div class="player-badge" aria-hidden="true">
-          <svg viewBox="0 0 36 36" fill="none">
-            <polygon points="18,2 33,10 33,26 18,34 3,26 3,10" fill="#1b261e" stroke="#f59e0b" stroke-width="2"/>
-            <polygon points="18,9 21,15 27,15 22,19 24,25 18,21 12,25 14,19 9,15 15,15" fill="#f59e0b"/>
-          </svg>
-        </div>
+        <button id="open-profile-btn" class="player-avatar-btn" type="button" title="Profilim — Çerçeve, Avatar ve Lakap Özelleştir">
+          <div class="framed-avatar framed-avatar--sm">
+            <img id="menu-profile-avatar" class="framed-avatar-img" src="heroes/bazrcan.png" alt="Profil">
+            <img id="menu-profile-frame" class="framed-avatar-frame" src="ui/frames/bronze.png" alt="Çerçeve">
+          </div>
+        </button>
         <div class="player-meta">
           <div class="player-name-row">
             <span class="player-name" id="menu-player-name">KOMUTAN</span>
+            <span class="player-title-tag" id="menu-player-title" hidden></span>
             <span class="player-level" id="menu-player-level">SV. 1</span>
+            <button id="open-profile-pill-btn" class="profile-open-pill" type="button">PROFİLİM</button>
           </div>
           <div class="player-stats-row">
             <span class="rank-pill" id="menu-player-rank">★ Er</span>
@@ -888,6 +890,50 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       MODAL: PROFİLİM (LAKAP, AVATAR PP & 8 RÜTBE ÇERÇEVESİ)
+       ========================================================= -->
+  <div id="profile-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title" hidden>
+    <div class="modal-panel modal-panel--profile">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">KOMUTAN KİMLİĞİ • 1v1 LOBİ &amp; SKORBORD GÖRÜNÜMÜ</span>
+          <h2 id="profile-modal-title" class="modal-title">PROFİLİM</h2>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="profile-modal" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="profile-preview-card">
+          <div class="framed-avatar framed-avatar--lg">
+            <img id="profile-preview-avatar" class="framed-avatar-img" src="heroes/bazrcan.png" alt="Avatar">
+            <img id="profile-preview-frame" class="framed-avatar-frame" src="ui/frames/bronze.png" alt="Çerçeve">
+          </div>
+          <div class="profile-preview-meta">
+            <strong id="profile-preview-name" class="profile-preview-name">KOMUTAN</strong>
+            <span id="profile-preview-title" class="profile-preview-title">Lakap seçilmedi</span>
+            <span id="profile-preview-rank" class="profile-preview-rank">★ Bronz • 0 Kupa</span>
+          </div>
+        </div>
+
+        <div class="profile-section">
+          <h3 class="profile-section-title">🏅 RÜTBE ÇERÇEVESİ (8 Rütbe)</h3>
+          <div id="profile-frames-grid" class="profile-frames-grid"></div>
+        </div>
+
+        <div class="profile-section">
+          <h3 class="profile-section-title">🏷️ KOMUTAN LAKABI (Ustalık Lv.5 ile Açılır)</h3>
+          <div id="profile-titles-grid" class="profile-titles-grid"></div>
+        </div>
+
+        <div class="profile-section">
+          <h3 class="profile-section-title">🖼️ PROFİL FOTOĞRAFI (Ustalık Lv.10 ile Açılır)</h3>
+          <div id="profile-avatars-grid" class="profile-avatars-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Bildirim (Toast) Alanı -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -899,6 +945,7 @@
   <script src="js/firebase.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/data/heroes.js"></script>
+  <script src="js/data/mastery.js"></script>
   <script src="js/data/skins.js"></script>
   <script src="js/data/towers.js"></script>
   <script src="js/data/zombies.js"></script>

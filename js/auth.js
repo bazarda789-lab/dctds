@@ -13,11 +13,19 @@
 
   function getRankInfo(trophies) {
     const t = Math.max(0, Number(trophies) || 0);
-    if (t >= 2000) return { name: 'Mareşal', badge: '★★★★★', color: '#f59e0b' };
-    if (t >= 1000) return { name: 'Yüzbaşı', badge: '★★★★', color: '#a855f7' };
-    if (t >= 500)  return { name: 'Çavuş',   badge: '★★★',  color: '#38bdf8' };
-    if (t >= 200)  return { name: 'Onbaşı',  badge: '★★',   color: '#22c55e' };
-    return { name: 'Er', badge: '★', color: '#94a3b8' };
+    const frames = (window.TDData && window.TDData.rankFrames) || [];
+    for (let i = frames.length - 1; i >= 0; i -= 1) {
+      if (t >= frames[i].minTrophies) {
+        return {
+          id: frames[i].id,
+          name: frames[i].name,
+          badge: frames[i].badge,
+          color: frames[i].color,
+          image: frames[i].image
+        };
+      }
+    }
+    return { id: 'bronze', name: 'Bronz', badge: '★', color: '#d97706', image: 'ui/frames/bronze.png' };
   }
 
   function createFreshHeroProgress() {
@@ -47,6 +55,10 @@
     if (!Array.isArray(user.claimedTrophyRewards)) user.claimedTrophyRewards = [];
     if (!Array.isArray(user.unlockedSkins)) user.unlockedSkins = [];
     if (!user.equippedSkins || typeof user.equippedSkins !== 'object') user.equippedSkins = {};
+    if (!user.heroMasteryXp || typeof user.heroMasteryXp !== 'object') user.heroMasteryXp = {};
+    if (typeof user.profileTitle !== 'string') user.profileTitle = '';
+    if (typeof user.profileAvatar !== 'string') user.profileAvatar = '';
+    if (typeof user.profileFrame !== 'string') user.profileFrame = 'bronze';
     if (typeof user.level !== 'number') user.level = 1;
     if (typeof user.trophies !== 'number') user.trophies = 0;
     if (typeof user.gold !== 'number') user.gold = 500;

@@ -28,7 +28,7 @@
     activeListeners.push({ ref, eventType, cb });
   }
 
-  async function createRoom({ username, heroId, mapId, queueMode, gold }, onOpponentJoined) {
+  async function createRoom({ username, heroId, mapId, queueMode, gold, profile }, onOpponentJoined) {
     const db = getDb();
     if (!db) return { ok: false, error: 'Firebase bağlantısı yok.' };
 
@@ -54,7 +54,7 @@
       mapId: mapId || 'military',
       queueMode: queueMode || 'ranked',
       createdAt: Date.now(),
-      host: { username, heroId, gold: Number(gold) || 0 },
+      host: { username, heroId, gold: Number(gold) || 0, profile: profile || {} },
       bet: { amount: 0, hostAgreed: false, guestAgreed: false },
       state: {
         host: { hp: 150, units: [] },
@@ -87,6 +87,7 @@
               queueMode: val.queueMode,
               opponentUsername: val.guest.username,
               opponentGold: Number(val.guest.gold) || 0,
+              opponentProfile: val.guest.profile || {},
               voteEndsAt: val.voteEndsAt || Date.now() + 15000
             });
           }
@@ -100,7 +101,7 @@
     }
   }
 
-  async function joinRoom(rawCode, { username, heroId, gold }) {
+  async function joinRoom(rawCode, { username, heroId, gold, profile }) {
     const db = getDb();
     if (!db) return { ok: false, error: 'Firebase bağlantısı yok.' };
 
@@ -125,7 +126,7 @@
 
       const voteEndsAt = Date.now() + 15000;
       await roomRef.update({
-        guest: { username, heroId, gold: Number(gold) || 0 },
+        guest: { username, heroId, gold: Number(gold) || 0, profile: profile || {} },
         status: 'voting',
         voteEndsAt,
         votes: { host: null, guest: null },
@@ -144,6 +145,7 @@
           queueMode: val.queueMode || 'ranked',
           opponentUsername: (val.host && val.host.username) || 'Rakip',
           opponentGold: Number(val.host && val.host.gold) || 0,
+          opponentProfile: (val.host && val.host.profile) || {},
           voteEndsAt
         }
       };

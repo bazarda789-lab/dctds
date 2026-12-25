@@ -6,6 +6,12 @@
 
   const HEROES = (window.TDData && window.TDData.heroes) || [];
   const SKINS = (window.TDData && window.TDData.skins) || [];
+  const MASTERY_TITLES = (window.TDData && window.TDData.masteryTitles) || {};
+  const RANK_FRAMES = (window.TDData && window.TDData.rankFrames) || [];
+  const getMasteryProg = (xp) =>
+    window.TDData && window.TDData.getMasteryProgress
+      ? window.TDData.getMasteryProgress(xp)
+      : { level: 1, xp: 0, currentInLvl: 0, needed: 200, pct: 0, isMax: false };
   const SKIN_REFUNDS = (window.TDData && window.TDData.skinRarityRefund) || { common: 25, rare: 50, epic: 75, legendary: 100 };
   const SKIN_RARITY_META = (window.TDData && window.TDData.skinRarityMeta) || {};
   const TOWERS = (window.TDData && window.TDData.towers) || [];
@@ -64,7 +70,29 @@
       unlockedTowers: [],
       claimedTrophyRewards: [],
       unlockedSkins: [],
-      equippedSkins: {}
+      equippedSkins: {},
+      heroMasteryXp: {},
+      profileTitle: '',
+      profileAvatar: '',
+      profileFrame: 'bronze'
+    };
+  }
+
+  function getHeroMasteryLevel(heroId) {
+    const xp = (account.heroMasteryXp && account.heroMasteryXp[heroId]) || 0;
+    return getMasteryProg(xp).level;
+  }
+
+  function getFrameById(frameId) {
+    return RANK_FRAMES.find((f) => f.id === frameId) || RANK_FRAMES[0] || { id: 'bronze', name: 'Bronz', minTrophies: 0, image: 'ui/frames/bronze.png' };
+  }
+
+  function getMyProfilePayload() {
+    const frameObj = getFrameById(account.profileFrame || 'bronze');
+    return {
+      title: account.profileTitle || '',
+      avatar: account.profileAvatar || (HEROES[0] ? HEROES[0].image : 'heroes/bazrcan.png'),
+      frame: frameObj.image
     };
   }
 
@@ -220,8 +248,22 @@
     battleScreen: document.getElementById('battle-screen'),
 
     menuPlayerName: document.getElementById('menu-player-name'),
+    menuPlayerTitle: document.getElementById('menu-player-title'),
     menuPlayerLevel: document.getElementById('menu-player-level'),
     menuPlayerRank: document.getElementById('menu-player-rank'),
+    menuProfileAvatar: document.getElementById('menu-profile-avatar'),
+    menuProfileFrame: document.getElementById('menu-profile-frame'),
+    openProfileBtn: document.getElementById('open-profile-btn'),
+    openProfilePillBtn: document.getElementById('open-profile-pill-btn'),
+    profileModal: document.getElementById('profile-modal'),
+    profilePreviewAvatar: document.getElementById('profile-preview-avatar'),
+    profilePreviewFrame: document.getElementById('profile-preview-frame'),
+    profilePreviewName: document.getElementById('profile-preview-name'),
+    profilePreviewTitle: document.getElementById('profile-preview-title'),
+    profilePreviewRank: document.getElementById('profile-preview-rank'),
+    profileFramesGrid: document.getElementById('profile-frames-grid'),
+    profileTitlesGrid: document.getElementById('profile-titles-grid'),
+    profileAvatarsGrid: document.getElementById('profile-avatars-grid'),
     menuTrophyValue: document.getElementById('menu-trophy-value'),
     menuGoldValue: document.getElementById('menu-gold-value'),
     shopGoldValue: document.getElementById('shop-gold-value'),
@@ -546,6 +588,21 @@
       : { name: 'Er', badge: '★', color: '#94a3b8' };
 
     if (dom.menuPlayerName) dom.menuPlayerName.textContent = account.username || 'KOMUTAN';
+    if (dom.menuPlayerTitle) {
+      if (account.profileTitle) {
+        dom.menuPlayerTitle.textContent = `[${account.profileTitle}]`;
+        dom.menuPlayerTitle.hidden = false;
+      } else {
+        dom.menuPlayerTitle.hidden = true;
+      }
+    }
+    if (dom.menuProfileAvatar) {
+      dom.menuProfileAvatar.src = encodeURI(account.profileAvatar || (HEROES[0] ? HEROES[0].image : 'heroes/bazrcan.png'));
+    }
+    if (dom.menuProfileFrame) {
+      const f = getFrameById(account.profileFrame || 'bronze');
+      dom.menuProfileFrame.src = encodeURI(f.image);
+    }
     if (dom.menuPlayerLevel) dom.menuPlayerLevel.textContent = `SV. ${account.level || 1}`;
     if (dom.menuPlayerRank) {
       dom.menuPlayerRank.textContent = `${rank.badge} ${rank.name}`;
@@ -768,6 +825,107 @@
     renderHeroDetailPanel();
   }
 
+  function renderProfileModal() {
+    if (!dom.profileModal) return;
+    const trophies = account.trophies || 0;
+    const rank = window.GameAuth ? window.GameAuth.getRankInfo(trophies) : getFrameById('bronze');
+    const curFrame = getFrameById(account.profileFrame || 'bronze');
+    const curAvatar = account.profileAvatar || (HEROES[0] ? HEROES[0].image : 'heroes/bazrcan.png');
+
+    if (dom.profilePreviewAvatar) dom.profilePreviewAvatar.src = encodeURI(curAvatar);
+    if (dom.profilePreviewFrame) dom.profilePreviewFrame.src = encodeURI(curFrame.image);
+    if (dom.profilePreviewName) {
+      dom.profilePreviewName.textContent = account.profileTitle
+        ? `${account.username} - [${account.profileTitle}]`
+        : account.username;
+    }
+    if (dom.profilePreviewTitle) {
+      dom.profilePreviewTitle.textContent = account.profileTitle
+        ? `Aktif Lakap: [${account.profileTitle}]`
+        : 'Aktif Lakap: Yok (Komutan Ustalık Lv.5 ile açılır)';
+    }
+    if (dom.profilePreviewRank) {
+      dom.profilePreviewRank.textContent = `${rank.badge} ${rank.name} • ${trophies.toLocaleString('tr-TR')} Kupa`;
+    }
+
+    // 8 Rütbe Çerçevesi
+    if (dom.profileFramesGrid) {
+      dom.profileFramesGrid.innerHTML = RANK_FRAMES.map((f) => {
+        const unlocked = trophies >= f.minTrophies;
+        const active = curFrame.id === f.id;
+        return `
+          <button
+            type="button"
+            class="profile-pick-card ${active ? 'profile-pick-card--active' : ''} ${unlocked ? '' : 'profile-pick-card--locked'}"
+            data-pick-frame="${f.id}"
+            title="${unlocked ? `${f.name} Çerçevesi` : `${f.minTrophies} Kupa ile açılır`}"
+          >
+            <img src="${encodeURI(f.image)}" alt="${f.name}">
+            <span style="color:${f.color}">${f.name}</span>
+            <small>${unlocked ? (active ? 'SEÇİLİ ✓' : 'SEÇ') : `🔒 ${f.minTrophies}🏆`}</small>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Komutan Lakapları (Ustalık Lv.5 ile açılır)
+    if (dom.profileTitlesGrid) {
+      const noTitleBtn = `
+        <button type="button" class="profile-title-chip ${!account.profileTitle ? 'profile-title-chip--active' : ''}" data-pick-title="">
+          Lakap Yok
+        </button>
+      `;
+      const heroTitleBtns = HEROES.map((h) => {
+        const title = MASTERY_TITLES[h.id] || h.role;
+        const mLvl = getHeroMasteryLevel(h.id);
+        const unlocked = mLvl >= 5;
+        const active = account.profileTitle === title;
+        return `
+          <button
+            type="button"
+            class="profile-title-chip ${active ? 'profile-title-chip--active' : ''} ${unlocked ? '' : 'profile-title-chip--locked'}"
+            data-pick-title="${title}"
+            data-title-unlocked="${unlocked ? '1' : '0'}"
+            title="${unlocked ? `${h.name} Ustalık Lakabı` : `${h.name} Ustalık Lv.5 ile açılır (Şu an Lv.${mLvl})`}"
+          >
+            ${unlocked ? `[${title}]` : `🔒 [${title}] (${h.name} Lv.5)`}
+          </button>
+        `;
+      }).join('');
+      dom.profileTitlesGrid.innerHTML = noTitleBtn + heroTitleBtns;
+    }
+
+    // Profil Fotoğrafları (Varsayılan + Ustalık Lv.10 ile açılan Komutan PP'leri)
+    if (dom.profileAvatarsGrid) {
+      const defaultAvatars = [
+        { label: 'Varsayılan', img: 'heroes/bazrcan.png', unlocked: true },
+        { label: 'Asker', img: 'towers/piyade.png', unlocked: true }
+      ];
+      const heroAvatars = HEROES.map((h) => {
+        const mLvl = getHeroMasteryLevel(h.id);
+        return { label: h.name, img: h.image, unlocked: mLvl >= 10, req: `Lv.10 (${mLvl}/10)` };
+      });
+      const all = [...defaultAvatars, ...heroAvatars];
+      dom.profileAvatarsGrid.innerHTML = all
+        .map((a) => {
+          const active = curAvatar === a.img;
+          return `
+            <button
+              type="button"
+              class="profile-pick-card ${active ? 'profile-pick-card--active' : ''} ${a.unlocked ? '' : 'profile-pick-card--locked'}"
+              data-pick-avatar="${a.img}"
+              data-avatar-unlocked="${a.unlocked ? '1' : '0'}"
+            >
+              <img src="${encodeURI(a.img)}" alt="${a.label}">
+              <span>${a.label}</span>
+              <small>${a.unlocked ? (active ? 'SEÇİLİ ✓' : 'SEÇ') : `🔒 ${a.req}`}</small>
+            </button>
+          `;
+        })
+        .join('');
+    }
+  }
+
   function renderHeroDetailPanel() {
     const hero = getInspectedHero();
     if (!hero || !dom.heroDetailPanel) return;
@@ -820,6 +978,35 @@
       </div>
     `;
 
+    const masteryXp = (account.heroMasteryXp && account.heroMasteryXp[hero.id]) || 0;
+    const mp = getMasteryProg(masteryXp);
+    const heroTitle = MASTERY_TITLES[hero.id] || hero.role;
+    const masteryHtml = `
+      <div class="mastery-track-box">
+        <div class="mastery-head">
+          <span>🎖️ KOMUTAN USTALIK YOLU — <strong>LV.${mp.level} / 15</strong></span>
+          <span>${mp.isMax ? 'MAKSİMUM' : `${mp.currentInLvl} / ${mp.needed} XP`}</span>
+        </div>
+        <div class="hero-card-prog-track">
+          <div class="hero-card-prog-fill" style="width:${mp.pct}%"></div>
+        </div>
+        <div class="mastery-milestones">
+          <div class="mastery-node ${mp.level >= 5 ? 'mastery-node--unlocked' : ''}">
+            <strong>LV.5 LAKAP</strong>
+            <span>${mp.level >= 5 ? '✓ ' : '🔒 '}"${heroTitle}"</span>
+          </div>
+          <div class="mastery-node ${mp.level >= 10 ? 'mastery-node--unlocked' : ''}">
+            <strong>LV.10 PROFİL PP</strong>
+            <span>${mp.level >= 10 ? '✓ Açıldı' : '🔒 Komutan PP'}</span>
+          </div>
+          <div class="mastery-node mastery-node--gold">
+            <strong>LV.15 ALTIN SKİN</strong>
+            <span>🔒 COMING SOON</span>
+          </div>
+        </div>
+      </div>
+    `;
+
     dom.heroDetailPanel.innerHTML = `
       <div class="detail-top">
         <div class="detail-portrait">
@@ -836,6 +1023,7 @@
         </div>
       </div>
       ${skinPanelHtml}
+      ${masteryHtml}
 
       <div class="detail-stats-grid">
         <div class="detail-stat-card">
@@ -1242,7 +1430,7 @@
 
   let loadingRafId = null;
 
-  function onMatchEnd(won) {
+  function onMatchEnd(won, matchMeta = {}) {
     const isRanked = state.queueMode === 'ranked';
     const goldEarned = won ? 500 : 250;
     let betNote = '';
@@ -1256,6 +1444,19 @@
       }
     }
     account.gold = (account.gold || 0) + goldEarned;
+
+    // Komutan Ustalık Puanı (Mastery XP) kazanımı
+    let masteryNote = '';
+    const playedHeroId = (matchMeta && matchMeta.heroId) || state.selectedHeroId;
+    if (playedHeroId) {
+      if (!account.heroMasteryXp || typeof account.heroMasteryXp !== 'object') {
+        account.heroMasteryXp = {};
+      }
+      const dmgXp = Math.min(350, Math.floor((matchMeta.heroDamage || 0) / 25));
+      const gainedXp = (won ? 200 : 120) + dmgXp;
+      account.heroMasteryXp[playedHeroId] = (account.heroMasteryXp[playedHeroId] || 0) + gainedXp;
+      masteryNote = ` • 🎖️ +${gainedXp} Ustalık XP`;
+    }
 
     let trophyDeltaText = 'Derecesiz (Kupa değişmedi)';
     if (isRanked) {
@@ -1280,7 +1481,7 @@
 
     saveAccount();
     renderAccountBar();
-    return `+${goldEarned} Altın • ${trophyDeltaText}${betNote}!`;
+    return `+${goldEarned} Altın • ${trophyDeltaText}${betNote}${masteryNote}!`;
   }
 
   function openPauseModal() {
@@ -1436,7 +1637,10 @@
 
     // Online 1v1 Oylama & Altın Bahis Modu
     if (dom.betPanel) dom.betPanel.hidden = false;
-    dom.mapSelectEyebrow.textContent = `1v1 HARİTA OYLAMASI & BAHİS • VS ${onlineMatch.opponentUsername}`;
+    const oppTitle = onlineMatch.opponentProfile && onlineMatch.opponentProfile.title
+      ? ` [${onlineMatch.opponentProfile.title}]`
+      : '';
+    dom.mapSelectEyebrow.textContent = `1v1 HARİTA OYLAMASI & BAHİS • VS ${onlineMatch.opponentUsername}${oppTitle}`;
     dom.mapSelectTitle.textContent = 'BAHİSİ ONAYLA & HARİTA SEÇ!';
     dom.mapVoteTimer.hidden = false;
     dom.mapSelectBackBtn.hidden = false;
@@ -1845,6 +2049,66 @@
       });
     }
 
+    // Profilim Modalı Açma & Seçimler (Çerçeve, Lakap, PP)
+    const openProfile = () => {
+      renderProfileModal();
+      openModal(dom.profileModal);
+    };
+    if (dom.openProfileBtn) dom.openProfileBtn.addEventListener('click', openProfile);
+    if (dom.openProfilePillBtn) dom.openProfilePillBtn.addEventListener('click', openProfile);
+
+    if (dom.profileFramesGrid) {
+      dom.profileFramesGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-frame]');
+        if (!btn) return;
+        const f = getFrameById(btn.dataset.pickFrame);
+        if ((account.trophies || 0) < f.minTrophies) {
+          showToast(`${f.name} çerçevesi için ${f.minTrophies} Kupa gerekiyor!`, 'warn');
+          return;
+        }
+        account.profileFrame = f.id;
+        saveAccount();
+        playAudio('ui_click');
+        renderAccountBar();
+        renderProfileModal();
+        showToast(`${f.name} çerçevesi seçildi!`);
+      });
+    }
+
+    if (dom.profileTitlesGrid) {
+      dom.profileTitlesGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-title]');
+        if (!btn) return;
+        if (btn.dataset.titleUnlocked === '0') {
+          showToast('Bu lakap ilgili komutanın Ustalık Lv.5 seviyesinde açılır!', 'warn');
+          return;
+        }
+        account.profileTitle = btn.dataset.pickTitle || '';
+        saveAccount();
+        playAudio('ui_click');
+        renderAccountBar();
+        renderProfileModal();
+        showToast(account.profileTitle ? `[${account.profileTitle}] lakabı takıldı!` : 'Lakap kaldırıldı.');
+      });
+    }
+
+    if (dom.profileAvatarsGrid) {
+      dom.profileAvatarsGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-avatar]');
+        if (!btn) return;
+        if (btn.dataset.avatarUnlocked === '0') {
+          showToast('Bu profil fotoğrafı ilgili komutanın Ustalık Lv.10 seviyesinde açılır!', 'warn');
+          return;
+        }
+        account.profileAvatar = btn.dataset.pickAvatar || '';
+        saveAccount();
+        playAudio('ui_click');
+        renderAccountBar();
+        renderProfileModal();
+        showToast('Profil fotoğrafı güncellendi!');
+      });
+    }
+
     // Kupa Yolu (Trophy Road) Modalı
     if (dom.openTrophyRoadBtn) {
       dom.openTrophyRoadBtn.addEventListener('click', () => {
@@ -1944,7 +2208,8 @@
             username: account.username,
             heroId: state.selectedHeroId,
             queueMode: state.queueMode,
-            gold: account.gold || 0
+            gold: account.gold || 0,
+            profile: getMyProfilePayload()
           },
           (matchInfo) => {
             showToast(`${matchInfo.opponentUsername} odaya katıldı! Harita oylaması başlıyor!`);
@@ -1985,7 +2250,8 @@
         const res = await window.OnlineRoom.joinRoom(dom.joinRoomCodeInput.value, {
           username: account.username,
           heroId: state.selectedHeroId,
-          gold: account.gold || 0
+          gold: account.gold || 0,
+          profile: getMyProfilePayload()
         });
 
         dom.joinRoomBtn.disabled = false;
@@ -2202,7 +2468,7 @@
       btn.addEventListener('click', () => closeModal(document.getElementById(btn.dataset.closeModal)));
     });
 
-    [dom.heroesModal, dom.loadoutModal, dom.shopModal, dom.leaderboardModal, dom.questsModal, dom.trophyRoadModal].forEach((modal) => {
+    [dom.heroesModal, dom.loadoutModal, dom.shopModal, dom.leaderboardModal, dom.questsModal, dom.trophyRoadModal, dom.profileModal].forEach((modal) => {
       if (!modal) return;
       modal.addEventListener('click', (e) => {
         if (e.target === modal) closeModal(modal);
@@ -2243,6 +2509,7 @@
       else if (dom.leaderboardModal && !dom.leaderboardModal.hidden) closeModal(dom.leaderboardModal);
       else if (dom.questsModal && !dom.questsModal.hidden) closeModal(dom.questsModal);
       else if (dom.trophyRoadModal && !dom.trophyRoadModal.hidden) closeModal(dom.trophyRoadModal);
+      else if (dom.profileModal && !dom.profileModal.hidden) closeModal(dom.profileModal);
       else if (!dom.battleScreen.hidden && !dom.pauseModal.hidden) closePauseModal();
     });
 

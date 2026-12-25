@@ -13,7 +13,12 @@
   const AUDIO = () => window.GameAudio;
 
   const MAPS_DATA = () => (window.TDData && window.TDData.maps) || [];
-  const MORTAR_SHELL_PATH = 'projectiles/mortar_shell.png';
+  const MORTAR_SHELL_PATH = 'projectiles/bullet_mortar.png';
+  const BULLET_SHOTGUN_PATH = 'projectiles/bullet_shotgun.png';
+  const BULLET_RIFLE_PATH = 'projectiles/bullet_rifle.png';
+  const BULLET_SNIPER_PATH = 'projectiles/bullet_sniper.png';
+  const BULLET_VSS_PATH = 'projectiles/bullet_vss.png';
+  const BULLET_PISTOL_PATH = 'projectiles/bullet_pistol.png';
   const POKER_CARD_PATH = 'projectiles/poker_card.png';
   const BRIEFCASE_PATH = 'projectiles/briefcase.png';
   const BEER_BOTTLE_PATH = 'projectiles/beer_bottle.png';
@@ -474,6 +479,39 @@
     };
   }
 
+  function spawnBulletSprite(fromU, fromV, toU, toV, imagePath, trailColor = '#fbbf24', heightPx = 18, duration = 0.10) {
+    game.effects.push({
+      type: 'bullet_sprite',
+      fromU,
+      fromV,
+      toU,
+      toV,
+      imagePath,
+      trailColor,
+      heightPx,
+      age: 0,
+      duration
+    });
+  }
+
+  function spawnHitSparks(u, v) {
+    for (let i = 0; i < 4; i += 1) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 0.025 + Math.random() * 0.04;
+      game.effects.push({
+        type: 'particle',
+        u,
+        v: v - 0.015,
+        vu: Math.cos(ang) * spd,
+        vv: Math.sin(ang) * spd - 0.015,
+        radius: 2.4 + Math.random() * 2.2,
+        color: i % 2 === 0 ? '#ef4444' : '#fca5a5',
+        age: 0,
+        duration: 0.20 + Math.random() * 0.08
+      });
+    }
+  }
+
   function spawnLaserTracer(fromU, fromV, toU, toV, color = '#fde047', width = 2.6, duration = 0.072, isExactMuzzle = false) {
     game.effects.push({
       type: 'laser_tracer',
@@ -761,6 +799,7 @@
       maxShieldHp: scaledShield,
       isCamo: Boolean(def.isCamo),
       walkPhase: Math.random() * Math.PI * 2,
+      hitFlashTimer: 0,
       lastRicochetAt: 0,
       baseSpeed: def.speed * 0.056,
       progress: startWpIdx,
@@ -826,7 +865,11 @@
     const dealt = Math.min(z.hp, amount);
     z.hp -= amount;
     if (src) src.damageDealt = (src.damageDealt || 0) + dealt;
-    if (!options.silentHit) playSfx('zombie_hit');
+    if (!options.silentHit) {
+      z.hitFlashTimer = 0.10; // 100ms net kırmızı hasar flashı!
+      spawnHitSparks(z.u, z.v);
+      playSfx('zombie_hit');
+    }
     if (z.hp <= 0) {
       if (src) src.kills = (src.kills || 0) + 1;
       killZombie(z);
@@ -1682,31 +1725,27 @@
       return;
     }
 
-    // POMPALI, KESKİN NİŞANCI & ÖZEL KUVVET (VSS): Tam namlu ucundan (muzzle) anlık sarı/kırmızı lazer izli mermi
+    // POMPALI, KESKİN NİŞANCI & ÖZEL KUVVET (VSS): Namlu ucundan gerçekçi mermi projektilleri + sade iz (tracer)
     const muzzle = getUnitMuzzleNorm(u);
-    const tracerColor = c.laserColor || '#fde047';
-    const tracerWidth = u.def.id === 'tower-keskin' ? (u.level >= 3 ? 3.8 : 3.0) : 2.3;
     const extraKnockback = isPlayer && u.def.id === 'tower-pompali' && hasPlayerHeroId('hero-arhan-hoca') ? 0.026 : 0;
 
     if (u.def.id === 'tower-pompali') {
-      const rays = Math.min(5, Math.max(3, Math.round((c.pellets || 5) * 0.6)));
+      const rays = Math.min(4, Math.max(2, Math.round((c.pellets || 5) * 0.5)));
       for (let r = 0; r < rays; r += 1) {
-        const spreadU = (Math.random() - 0.5) * 0.032;
-        const spreadV = (Math.random() - 0.5) * 0.032;
-        spawnLaserTracer(muzzle.u, muzzle.v, target.u + spreadU, target.v + spreadV, '#fde047', 2.0, 0.07, true);
+        const spreadU = (Math.random() - 0.5) * 0.036;
+        const spreadV = (Math.random() - 0.5) * 0.036;
+        spawnBulletSprite(muzzle.u, muzzle.v, target.u + spreadU, target.v + spreadV, BULLET_SHOTGUN_PATH, '#fb923c', 18, 0.11);
       }
+    } else if (u.def.id === 'tower-keskin') {
+      const trailCol = u.level >= 3 ? '#f59e0b' : '#38bdf8';
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 22, 0.085);
+    } else if (u.def.id === 'tower-vss') {
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, '#a855f7', 17, 0.095);
     } else {
-      spawnLaserTracer(
-        muzzle.u,
-        muzzle.v,
-        target.u,
-        target.v,
-        tracerColor,
-        tracerWidth,
-        u.def.id === 'tower-keskin' ? 0.08 : 0.068,
-        true
-      );
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_RIFLE_PATH, '#f59e0b', 17, 0.095);
     }
+
+    const effectivePierce = u.def.id === 'tower-vss' ? Math.max(2, c.pierce || 1) : (c.pierce || 1);
 
     const tu = target.u;
     const tv = target.v;
@@ -1725,12 +1764,12 @@
       });
     } else {
       damageZombie(target, calcDmg(target), dmgOpts);
-      if (c.pierce > 1) {
-        let extra = c.pierce - 1;
+      if (effectivePierce > 1) {
+        let extra = effectivePierce - 1;
         for (let i = 0; i < game.zombies.length && extra > 0; i += 1) {
           const other = game.zombies[i];
           if (!other.dead && other !== target && other.side === u.side) {
-            if (normDist(other.u, other.v, target.u, target.v) <= 0.07) {
+            if (normDist(other.u, other.v, target.u, target.v) <= 0.075) {
               damageZombie(other, calcDmg(other), dmgOpts);
               extra -= 1;
             }
@@ -1825,19 +1864,24 @@
       target.slowTimer = Math.max(target.slowTimer, ba.slowDuration || 2);
       target.slowFactor = 1 - (ba.slowPercent || 40) / 100;
     } else if (u.def.id === 'hero-korucu-canikli') {
-      // Korucu Canikli: Uzun menzilli yüksek hasarlı, zırh delici & kamuflaj gören sniper atışı!
+      // Korucu Canikli: .50 Cal Ağır Zırh Delici mermi (yüksek delme / pierce + mavi-altın izli!)
       playSfx('shoot_sniper');
-      spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#facc15', 3.2, 0.08, true);
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, '#38bdf8', 22, 0.085);
       damageZombie(target, dmg, { sourceUnit: u, armorPierce: true });
+      // Yüksek delme (pierce: 2 zombi delme)
+      const second = game.zombies.find(
+        (other) => !other.dead && other !== target && other.side === u.side && normDist(other.u, other.v, target.u, target.v) <= 0.075
+      );
+      if (second) damageZombie(second, dmg * 0.85, { sourceUnit: u, armorPierce: true });
     } else {
       const isHitman = u.def.id === 'hero-bazrcan' && Boolean(u.skin && u.skin.id === 'skin-bazrcan-hitman');
       playSfx(u.def.id === 'hero-bazrcan' ? 'shoot_sniper' : 'shoot_piyade');
       if (isHitman) {
-        // Efsanevi Hitman Bazrcan: Gümüş-altın susturuculu izli mermi
-        spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#fbbf24', 2.9, 0.08, true);
-        spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#e2e8f0', 1.6, 0.06, true);
+        // Efsanevi Hitman Bazrcan: Gümüş-altın 9mm susturuculu mermi
+        spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_PISTOL_PATH, '#fbbf24', 17, 0.09);
       } else {
-        spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#fde047', 2.4, 0.072, true);
+        // Standart Tabanca / Bazrcan 9mm mermisi (sade turuncu izli)
+        spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_PISTOL_PATH, '#fb923c', 16, 0.095);
       }
       damageZombie(target, dmg, { sourceUnit: u });
     }
@@ -1966,6 +2010,7 @@
         continue;
       }
 
+      if (z.hitFlashTimer > 0) z.hitFlashTimer = Math.max(0, z.hitFlashTimer - dt);
       if (z.slowTimer > 0) {
         z.slowTimer -= dt;
         if (z.slowTimer <= 0) z.slowFactor = 1;
@@ -2089,7 +2134,7 @@
         const muzzle = getUnitMuzzleNorm(b.unit);
         if (b.kind === 'tower_burst') {
           if (b.unit.side === 'player') playSfx(b.sfx || 'shoot_piyade');
-          spawnLaserTracer(muzzle.u, muzzle.v, t.u, t.v, b.laserColor || '#fde047', 2.3, 0.068, true);
+          spawnBulletSprite(muzzle.u, muzzle.v, t.u, t.v, BULLET_RIFLE_PATH, '#f59e0b', 17, 0.095);
           damageZombie(t, b.calcDmg(t), b.dmgOpts || {});
         } else {
           playSfx('shoot_piyade');
@@ -2281,7 +2326,7 @@
               const muzzleU = s.u + 0.024 * (s.facing || 1);
               const muzzleV = s.v + 0.016;
               playSfx('shoot_piyade');
-              spawnLaserTracer(muzzleU, muzzleV, liveZ.u, liveZ.v, '#fde047', 2.4, 0.068, true);
+              spawnBulletSprite(muzzleU, muzzleV, liveZ.u, liveZ.v, BULLET_RIFLE_PATH, '#fbbf24', 17, 0.09);
               damageZombie(liveZ, 16, { sourceUnit: s.owner, armorPierce: true });
             }
           }
@@ -2409,7 +2454,11 @@
       const won = game.botHp <= 0;
       let rewardText = '';
       if (hudCallbacks && hudCallbacks.onMatchEnd) {
-        rewardText = hudCallbacks.onMatchEnd(won) || '';
+        const heroDmg = game.playerHeroUnit ? (game.playerHeroUnit.damageDealt || 0) : 0;
+        rewardText = hudCallbacks.onMatchEnd(won, {
+          heroId: game.selectedHero ? game.selectedHero.id : null,
+          heroDamage: heroDmg
+        }) || '';
       }
       if (hud.resultOverlay) {
         hud.resultTitle.textContent = won ? 'ZAFER!' : 'YENİLGİ!';
@@ -2710,7 +2759,12 @@
         ctx.save();
         ctx.translate(cx, cy + bounceY);
         ctx.rotate(wobble);
-        if (isRedBoosted) {
+        if (z.hitFlashTimer > 0) {
+          // 100ms net kırmızı hasar flashı (Red Hit Tint)
+          ctx.filter = 'sepia(1) saturate(6) hue-rotate(-50deg) brightness(1.12)';
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 14;
+        } else if (isRedBoosted) {
           ctx.shadowColor = '#ef4444';
           ctx.shadowBlur = 16;
         } else if (z.shieldHp > 0) {
@@ -2718,6 +2772,7 @@
           ctx.shadowBlur = 10;
         }
         drawSprite(getImage(z.def.image), 0, 0, h, spriteAlpha);
+        ctx.filter = 'none';
         // Yanma Etkisi (burn_effect.png): Alev Makinesi veya Ejderha Nefesi yanması aktifken titreyip parlar
         if ((z.flameBurnTimer > 0 || z.burnTimer > 0)) {
           const burnImg = getImage(BURN_EFFECT_PATH);
@@ -2729,26 +2784,18 @@
         }
         ctx.restore();
 
-        // Zombi Can Çubuğu
-        const barW = isBoss ? 56 : 34;
-        const barH = isBoss ? 6 : 4;
-        const bx = cx - barW / 2;
-        const by = cy - h - 4 + bounceY * 0.5;
-        const ratio = Math.max(0, z.hp / z.maxHp);
+        // SADECE BOSS ZOMBİLERİN CAN BARI GÖRÜNÜR (normal/kalkanlı/doktor/bomba/kamuflajlı zombilerde can barı gizli)
+        if (isBoss) {
+          const barW = isMegaBoss ? 76 : 58;
+          const barH = 7;
+          const bx = cx - barW / 2;
+          const by = cy - h - 6 + bounceY * 0.5;
+          const ratio = Math.max(0, z.hp / z.maxHp);
 
-        ctx.fillStyle = 'rgba(9, 13, 11, 0.85)';
-        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-        ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
-        ctx.fillRect(bx, by, barW * ratio, barH);
-
-        // Kalkanlı Zombi için ayrı mavi/gümüş Kalkan Can Barı (üstte)
-        if (z.shieldHp > 0 && z.maxShieldHp > 0) {
-          const sRatio = Math.max(0, z.shieldHp / z.maxShieldHp);
-          const sby = by - 6;
-          ctx.fillStyle = 'rgba(9, 13, 11, 0.9)';
-          ctx.fillRect(bx - 1, sby - 1, barW + 2, 5);
-          ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(bx, sby, barW * sRatio, 3);
+          ctx.fillStyle = 'rgba(9, 13, 11, 0.92)';
+          ctx.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
+          ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
+          ctx.fillRect(bx, by, barW * ratio, barH);
         }
       } else if (item.kind === 'summon') {
         const s = item.obj;
@@ -2808,7 +2855,55 @@
     // 4. Mermiler, Namlu Lazer İzleri, Patlama Halkaları ve Süzülen Yazılar (+$50)
     game.effects.forEach((e) => {
       const t = Math.min(1, e.age / e.duration);
-      if (e.type === 'laser_tracer') {
+      if (e.type === 'bullet_sprite') {
+        // Gerçekçi mermi projektili (bullet_*.png) + arkasında sade hafif mermi izi (tracer trail) + namlu parlaması
+        const x1 = e.fromU * viewW;
+        const y1 = e.fromV * viewH;
+        const x2 = e.toU * viewW;
+        const y2 = e.toV * viewH - 18;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        const tailT = Math.max(0, t - 0.32);
+        const tx = x1 + (x2 - x1) * tailT;
+        const ty = y1 + (y2 - y1) * tailT;
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+
+        ctx.save();
+        // Sade mermi izi (tracer trail)
+        ctx.strokeStyle = e.trailColor || '#fbbf24';
+        ctx.globalAlpha = Math.max(0, (1 - t * 0.6) * 0.65);
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        // Kısa namlu parlaması (ilk %35 sürede)
+        if (t < 0.35) {
+          const fp = 1 - t / 0.35;
+          ctx.globalAlpha = fp * 0.85;
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(x1, y1, 6.5 * fp, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Dönen yönlü mermi sprite'ı
+        const bImg = getImage(e.imagePath);
+        ctx.globalAlpha = 1;
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        if (bImg && bImg.complete && bImg.naturalWidth > 0) {
+          const bh = e.heightPx || 18;
+          const bw = bh * (bImg.naturalWidth / bImg.naturalHeight);
+          ctx.drawImage(bImg, -bw * 0.65, -bh / 2, bw, bh);
+        } else {
+          ctx.fillStyle = e.trailColor || '#fbbf24';
+          ctx.fillRect(-6, -2, 12, 4);
+        }
+        ctx.restore();
+      } else if (e.type === 'laser_tracer') {
         // Silahın tam namlu ucundan (muzzle offset) hedefe anlık parlak sarı/kırmızı lazer izli mermi
         let mx = e.fromU * viewW;
         let my = e.fromV * viewH;
@@ -3367,15 +3462,18 @@
       }
     }
 
-    // DEV BOSS ZOMBİ üst orta büyük can barı
+    // SADECE BOSS ZOMBİLERİN BÜYÜK ÜST CAN BARI (Dev Boss & DEV BOSS ZOMBİ)
     if (hud.bossHealthBanner) {
-      const megaBoss =
-        game.zombies.find((z) => !z.dead && z.side === 'player' && (z.id === 'mega_boss' || z.def.isMegaBoss)) ||
-        game.zombies.find((z) => !z.dead && (z.id === 'mega_boss' || z.def.isMegaBoss));
-      if (megaBoss) {
-        const pct = Math.max(0, Math.min(100, (megaBoss.hp / megaBoss.maxHp) * 100));
+      const isBossZ = (z) => !z.dead && (z.id === 'mega_boss' || z.id === 'boss' || Boolean(z.def.isMegaBoss));
+      const activeBoss =
+        game.zombies.find((z) => z.side === 'player' && isBossZ(z)) ||
+        game.zombies.find((z) => isBossZ(z));
+      if (activeBoss) {
+        const pct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
+        const titleEl = hud.bossHealthBanner.querySelector('.boss-health-title');
+        if (titleEl) titleEl.textContent = `☠️ ${activeBoss.def.name.toUpperCase()}`;
         hud.bossHealthFill.style.width = `${pct}%`;
-        hud.bossHealthNums.textContent = `${Math.ceil(megaBoss.hp).toLocaleString('tr-TR')} / ${Math.ceil(megaBoss.maxHp).toLocaleString('tr-TR')}`;
+        hud.bossHealthNums.textContent = `${Math.ceil(activeBoss.hp).toLocaleString('tr-TR')} / ${Math.ceil(activeBoss.maxHp).toLocaleString('tr-TR')}`;
         hud.bossHealthBanner.hidden = false;
       } else {
         hud.bossHealthBanner.hidden = true;
@@ -3846,6 +3944,11 @@
     activeMap = options.map || MAPS_DATA()[0] || null;
     loadMapImage();
     getImage(MORTAR_SHELL_PATH);
+    getImage(BULLET_SHOTGUN_PATH);
+    getImage(BULLET_RIFLE_PATH);
+    getImage(BULLET_SNIPER_PATH);
+    getImage(BULLET_VSS_PATH);
+    getImage(BULLET_PISTOL_PATH);
     getImage(POKER_CARD_PATH);
     getImage(BRIEFCASE_PATH);
     getImage(BEER_BOTTLE_PATH);
@@ -3931,9 +4034,13 @@
     };
 
     if (hud.opponentLabel) {
-      hud.opponentLabel.textContent = isOnline
-        ? (options.onlineMatch.opponentUsername || 'RAKİP')
-        : 'BOT';
+      if (isOnline) {
+        const oppProf = options.onlineMatch.opponentProfile || {};
+        const tTag = oppProf.title ? ` [${oppProf.title}]` : '';
+        hud.opponentLabel.textContent = `${options.onlineMatch.opponentUsername || 'RAKİP'}${tTag}`;
+      } else {
+        hud.opponentLabel.textContent = 'BOT';
+      }
     }
     if (hud.speedToggleBtn) {
       hud.speedToggleBtn.disabled = isOnline;
