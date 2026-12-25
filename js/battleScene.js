@@ -41,6 +41,7 @@
     'tower-havan':               { x: 0.12, y: -0.68 },
     'tower-vss':                 { x: 0.42, y: -0.50 },
     'tower-ozel-harekat-vsd':    { x: 0.46, y: -0.54 },
+    'tower-mafia':               { x: 0.34, y: -0.52 },
     'tower-alev':                { x: 0.40, y: -0.46 },
     'hero-bazrcan':              { x: 0.36, y: -0.54 },
     'hero-teknoloji-uzmani-dodi':{ x: 0.30, y: -0.52 },
@@ -58,7 +59,8 @@
   const SUMMON_IMAGES = {
     turret: 'summons/akif_turret.png',
     doner_shop: 'summons/samet_doner_shop.png',
-    marcher: 'summons/eray_soldier.png'
+    marcher: 'summons/eray_soldier.png',
+    mafia_guard: 'towers/mafia_tommy_guard.png'
   };
 
   const EMOTES = {
@@ -333,6 +335,12 @@
   }
 
   const MAX_MORTARS = 3;
+  const MAX_MAFIA = 1;
+
+  function getPlayerMafiaCount() {
+    if (!game) return 0;
+    return game.units.filter((u) => u.side === 'player' && !u.isHero && u.def.id === 'tower-mafia').length;
+  }
   const MAX_HERO_MATCH_LEVEL = 20;
 
   function getHeroMatchXpReq(lvl) {
@@ -902,8 +910,13 @@
         playSfx('zombie_hit');
       }
       if (z.shieldHp <= 0) {
-        spawnRingEffect(z.u, z.v, 0.048, '#38bdf8', 0.42);
-        spawnFloatingText(z.u, z.v - 0.04, 'KALKAN KIRILDI!', '#38bdf8');
+        if (!z.shieldBroken) {
+          z.shieldBroken = true;
+          const rageMult = z.def.shieldBreakSpeedMult || 1.4;
+          z.baseSpeed *= rageMult;
+        }
+        spawnRingEffect(z.u, z.v, 0.052, '#f97316', 0.45);
+        spawnFloatingText(z.u, z.v - 0.04, 'KALKAN KIRILDI! +%40 HIZ!', '#fb923c');
       }
       return;
     }
@@ -1112,6 +1125,15 @@
       syncOnlineMyState();
       notify('⚠️ Rakip Pasta Mırık üssüne -5 Can hasarı verdi!', 'warn');
       checkGameOver();
+    } else if (ev.type === 'mafia_drain') {
+      const floor = ev.floor || 30;
+      const amt = ev.amount || 5;
+      if (game.playerHp > floor) {
+        game.playerHp = Math.max(floor, game.playerHp - amt);
+        syncOnlineMyState();
+        spawnRingEffect(0.24, 0.5, 0.22, '#e11d48', 0.5);
+        notify(`🎩 Rakip İtalyan Mafya (Don) tur sonu -${amt} Can kesti! (${floor} HP sınırı)`, 'warn');
+      }
     } else if (ev.type === 'ability_dodi_slow') {
       const target = game.units.find((u) => u.side === 'player');
       if (target) {
@@ -1211,6 +1233,39 @@
 
     spawnUpgradeFlash(unit.u, unit.v);
     playSfx('upgrade');
+    // İtalyan Mafya (Don): Lv2'de yanına 2 Tommy Gun koruması çağırır; Lv3'te korumaları güçlendirir
+    if (unit.def.id === 'tower-mafia') {
+      if (unit.level === 2) {
+        const offsets = [
+          { du: -0.032, dv: 0.012 },
+          { du: 0.032, dv: 0.012 }
+        ];
+        offsets.forEach((off) => {
+          const gu = Math.max(0.03, Math.min(0.46, unit.u + off.du));
+          const gv = Math.max(0.07, Math.min(0.93, unit.v + off.dv));
+          game.summons.push({
+            type: 'mafia_guard',
+            ownerUid: unit.uid,
+            owner: unit,
+            side: unit.side,
+            u: gu,
+            v: gv,
+            range: rangeToNorm(6.2),
+            damage: 4,
+            attackSpeed: 0.34,
+            cooldown: 0,
+            ttl: 999999
+          });
+          spawnRingEffect(gu, gv, 0.03, '#e11d48', 0.35);
+        });
+      } else if (unit.level === 3) {
+        game.summons.forEach((s) => {
+          if (s.type === 'mafia_guard' && s.ownerUid === unit.uid) {
+            s.damage = 6;
+          }
+        });
+      }
+    }
     if (hudCallbacks && hudCallbacks.onQuestProgress) {
       hudCallbacks.onQuestProgress('upgrade_towers', 1);
     }
@@ -1236,6 +1291,13 @@
 
     const idx = game.units.indexOf(unit);
     if (idx !== -1) game.units.splice(idx, 1);
+
+    // Satılan kuleye bağlı kalıcı korumaları (Mafya Tommy Gun korumaları) temizle
+    for (let si = game.summons.length - 1; si >= 0; si -= 1) {
+      if (game.summons[si].ownerUid === unit.uid) {
+        game.summons.splice(si, 1);
+      }
+    }
 
     if (unit.isHero && game.playerHeroUnit === unit) {
       game.playerHeroUnit = null;
@@ -1945,7 +2007,7 @@
 
     // Kesin ses eşleştirmesi
     if (isPlayer) {
-      if (u.def.id === 'tower-piyade') playSfx('shoot_piyade');
+      if (u.def.id === 'tower-piyade' || u.def.id === 'tower-mafia') playSfx('shoot_piyade');
       else if (u.def.id === 'tower-pompali') playSfx('shoot_pompali');
       else if (u.def.id === 'tower-keskin') playSfx('shoot_sniper');
       else if (u.def.id === 'tower-havan') playSfx('shoot_havan');
@@ -1998,6 +2060,8 @@
       const midU = muzzle.u + (target.u - muzzle.u) * 0.45;
       const midV = muzzle.v + (target.v - muzzle.v) * 0.45;
       spawnSmokeBurst(midU, midV, trailCol, 2, 0.012);
+    } else if (u.def.id === 'tower-mafia') {
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_PISTOL_PATH, '#fbbf24', 17, 0.09);
     } else {
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_RIFLE_PATH, '#f59e0b', 17, 0.095);
     }
@@ -2245,6 +2309,21 @@
       if (radarCash > 0) {
         game.playerCash += radarCash;
         notify(`Radar tur geliri: +$${radarCash}!`);
+      }
+
+      // İtalyan Mafya (Don) Lv3 (Max): Her tur sonunda rakibin canından 5 götürür (30 HP sınırında durur!)
+      const mafiaLv3 = game.units.find(
+        (u) => u.side === 'player' && !u.isHero && u.def.id === 'tower-mafia' && u.level >= 3
+      );
+      if (mafiaLv3 && game.botHp > 30) {
+        if (game.isOnline && window.OnlineRoom) {
+          window.OnlineRoom.sendEvent({ type: 'mafia_drain', amount: 5, floor: 30 });
+        } else {
+          game.botHp = Math.max(30, game.botHp - 5);
+        }
+        spawnRingEffect(0.75, 0.5, 0.16, '#e11d48', 0.5);
+        spawnFloatingText(mafiaLv3.u, mafiaLv3.v - 0.06, '🎩 RAKİP -5 HP!', '#fb7185');
+        notify('🎩 Büyük Patron (Don) tur sonu rakip üsten -5 Can kesti (30 HP sınırı)!');
       }
 
       queueNaturalWave(game.round);
@@ -2682,6 +2761,22 @@
           s.exitTimer -= dt;
           if (s.exitTimer <= 0 || s.u < -0.25) {
             game.summons.splice(i, 1);
+          }
+        }
+        continue;
+      }
+
+      if (s.type === 'mafia_guard') {
+        s.cooldown -= dt;
+        if (s.cooldown <= 0) {
+          const target = game.zombies.find(
+            (z) => !z.dead && z.side === s.side && normDist(z.u, z.v, s.u, s.v) <= s.range
+          );
+          if (target) {
+            s.cooldown = s.attackSpeed;
+            spawnBulletSprite(s.u, s.v - 0.02, target.u, target.v, BULLET_RIFLE_PATH, '#fbbf24', 14, 0.085);
+            playSfx('shoot_piyade');
+            damageZombie(target, s.damage, { sourceUnit: s.owner });
           }
         }
         continue;
@@ -3944,7 +4039,11 @@
 
     game.selectedTowers.forEach((t) => {
       const mortarBadge =
-        t.id === 'tower-havan' ? `<span class="unit-dock-tag" id="mortar-dock-tag">0/${MAX_MORTARS}</span>` : '';
+        t.id === 'tower-havan'
+          ? `<span class="unit-dock-tag" id="mortar-dock-tag">0/${MAX_MORTARS}</span>`
+          : t.id === 'tower-mafia'
+            ? `<span class="unit-dock-tag" id="mafia-dock-tag">0/${MAX_MAFIA}</span>`
+            : '';
       cardsHtml.push(`
         <button type="button" class="unit-dock-card" data-dock-type="tower" data-dock-id="${t.id}">
           ${mortarBadge}
@@ -4030,12 +4129,15 @@
       const isMortar = !isHero && id === 'tower-havan';
       const mortarCount = isMortar ? getPlayerMortarCount() : 0;
       const isMortarMaxed = isMortar && mortarCount >= MAX_MORTARS;
+      const isMafia = !isHero && id === 'tower-mafia';
+      const mafiaCount = isMafia ? getPlayerMafiaCount() : 0;
+      const isMafiaMaxed = isMafia && mafiaCount >= MAX_MAFIA;
       const canAfford = game.playerCash >= def.cost;
 
       btn.classList.toggle('unit-dock-card--selected', Boolean(isSelected));
-      btn.classList.toggle('unit-dock-card--placed', isPlacedHero || isMortarMaxed);
-      btn.classList.toggle('unit-dock-card--poor', !isPlacedHero && !isMortarMaxed && !canAfford);
-      btn.disabled = isPlacedHero;
+      btn.classList.toggle('unit-dock-card--placed', isPlacedHero || isMortarMaxed || isMafiaMaxed);
+      btn.classList.toggle('unit-dock-card--poor', !isPlacedHero && !isMortarMaxed && !isMafiaMaxed && !canAfford);
+      btn.disabled = isPlacedHero || isMafiaMaxed;
 
       if (isHero) {
         const tag = btn.querySelector('#hero-dock-tag');
@@ -4048,6 +4150,12 @@
         if (mTag) {
           mTag.textContent = isMortarMaxed ? `${MAX_MORTARS}/${MAX_MORTARS} (MAKS)` : `${mortarCount}/${MAX_MORTARS}`;
           mTag.classList.toggle('unit-dock-tag--limit', isMortarMaxed);
+        }
+      } else if (isMafia) {
+        const mfTag = btn.querySelector('#mafia-dock-tag');
+        if (mfTag) {
+          mfTag.textContent = isMafiaMaxed ? `${MAX_MAFIA}/${MAX_MAFIA} (MAKS)` : `${mafiaCount}/${MAX_MAFIA}`;
+          mfTag.classList.toggle('unit-dock-tag--limit', isMafiaMaxed);
         }
       }
     });
@@ -4168,6 +4276,10 @@
     if (isHero && game.playerHeroUnit) return;
     if (!isHero && def.id === 'tower-havan' && getPlayerMortarCount() >= MAX_MORTARS) {
       notify(`Maksimum ${MAX_MORTARS} Havan Topu koyabilirsin!`, 'warn');
+      return;
+    }
+    if (!isHero && def.id === 'tower-mafia' && getPlayerMafiaCount() >= MAX_MAFIA) {
+      notify(`Maçta en fazla ${MAX_MAFIA} İtalyan Mafya (Don) koyabilirsin!`, 'warn');
       return;
     }
     if (game.playerCash < def.cost) {
@@ -4300,6 +4412,11 @@
         const { isHero, def } = game.selectedCard;
         if (!isHero && def.id === 'tower-havan' && getPlayerMortarCount() >= MAX_MORTARS) {
           notify(`Maksimum ${MAX_MORTARS} Havan Topu koyabilirsin!`, 'warn');
+          cancelSelection();
+          return;
+        }
+        if (!isHero && def.id === 'tower-mafia' && getPlayerMafiaCount() >= MAX_MAFIA) {
+          notify(`Maçta en fazla ${MAX_MAFIA} İtalyan Mafya (Don) koyabilirsin!`, 'warn');
           cancelSelection();
           return;
         }

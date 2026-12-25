@@ -420,5 +420,53 @@ window.TDData.towers = [
       }
     ],
     stats: { damage: 88, range: 94, fireRate: 92 }
+  },
+  {
+    id: 'tower-mafia',
+    name: 'İtalyan Mafya (Don)',
+    category: 'Mistik • Maçta Maks 1 Adet',
+    rarity: 'mythic',
+    rarityLabel: 'Mistik',
+    cost: 800,
+    unlockCost: 2500,
+    maxPerPlayer: 1,
+    image: 'towers/mafia_lv1.png',
+    description: 'Maçta en fazla 1 adet koyulur! Lv1: Altın Luger; Lv2: 2 Tommy Gun koruması çağırır; Lv3: Her tur sonu rakibin canından 5 götürür (30 HP sınırı).',
+    combat: {
+      damage: 14,
+      attackSpeed: 0.72,
+      range: 7.4,
+      sfx: 'shoot_piyade',
+      laserColor: '#fbbf24',
+      aoeRadius: 0,
+      camoDetect: false,
+      armorPierce: false
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Tommy Gun Korumaları',
+        cost: 950,
+        image: 'towers/mafia_lv2.png',
+        description: 'Yanına 2 adet Tommy Gun\'lı mafya koruması çağırır (seri destek ateşi) + Don +4 hasar.',
+        mods: {
+          damageAdd: 4,
+          spawnTommyGuards: 2
+        }
+      },
+      {
+        level: 3,
+        name: 'Büyük Patron (Don)',
+        cost: 2400,
+        image: 'towers/mafia_lv3.png',
+        description: 'Her tur sonunda rakip üssün canından 5 götürür (rakip canı 30 veya altına inince durur) + Don +8 hasar.',
+        mods: {
+          damageAdd: 8,
+          roundEnemyDrain: 5,
+          roundEnemyDrainFloor: 30
+        }
+      }
+    ],
+    stats: { damage: 84, range: 74, fireRate: 86 }
   }
 ];

@@ -31,14 +31,14 @@ window.TDData.zombies = [
   {
     id: 'armored',
     name: 'Zırhlı Asker',
-    hp: 296,
+    hp: 888,
     speed: 0.66,
     cost: 140,
     eco: 4.5,
     leakDamage: 5,
     image: 'zombies/armored.png',
     special: null,
-    description: 'Yüksek canı ve zırhıyla ön hat savunmasını zorlayan ağır zombi.'
+    description: '3 kat artırılmış devasa canı ve zırhıyla ön hat savunmasını zorlayan ağır zombi.'
   },
   {
     id: 'camo',
@@ -84,12 +84,12 @@ window.TDData.zombies = [
     special: {
       trigger: 'periodic',
       type: 'heal_pulse',
-      interval: 2.0,
+      interval: 0.67,
       radius: 3.4,
       healPercent: 0.10,
-      description: 'Her 2 saniyede bir etrafına yeşil iyileştirme halkası yayarak yakındaki zombileri %10 iyileştirir.'
+      description: '3 kat hızlı iyileştirme! Her 0.67 saniyede bir etrafındaki zombileri %10 iyileştirir.'
     },
-    description: 'Her 2 saniyede bir etrafındaki yaralı zombilerin canını %10 iyileştiren yeşil dalga yayar.'
+    description: 'Çok hızlı iyileştirme (0.67 sn)! Etrafındaki yaralı zombilerin canını sürekli %10 yeniler.'
   },
   {
     id: 'shield',
@@ -97,13 +97,14 @@ window.TDData.zombies = [
     hp: 171,
     shieldHp: 236,
     speed: 0.75,
+    shieldBreakSpeedMult: 1.4,
     cost: 280,
     eco: 7,
     leakDamage: 10,
     image: 'zombies/shield_zombie.png',
     hasShield: true,
     special: null,
-    description: 'Kalkanı kırılana kadar normal mermiler seker! Havan, Sniper Lv2+, VSS veya Alev Makinesi kalkanı kırar.'
+    description: 'Kalkanı kırılana kadar normal mermiler seker; kalkanı kırılınca öfkeyle +%40 hızlanır!'
   },
   {
     id: 'bomber',
