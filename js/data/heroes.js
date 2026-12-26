@@ -439,5 +439,42 @@ window.TDData.heroes = [
       description: 'Haritada seçilen noktaya 8 sn aktif kalan Elektrik Tuzağı kurar; temas eden normal/özel zombileri anında yok eder, Bosslara ağır şok hasarı ve kısa sersemletme verir.'
     },
     stats: { damage: 88, speed: 84, utility: 98 }
+  },
+  {
+    id: 'hero-ayibogan-firat',
+    name: 'Ayıboğan Fırat',
+    codename: 'VAL-13',
+    role: '9x39 Yakın Baskın & Susturuculu AS Val',
+    roleTag: 'Yakın Mesafe Çarpanı & Mermi Yağmuru',
+    cost: 850,
+    accentColor: '#10b981',
+    image: 'heroes/ayibogan_firat.png',
+    bio: 'Yakın mesafe baskınında durmayan 9x39 manyağı; entegre susturuculu AS Val ile menzile girenleri biçer.',
+    chemistry: {
+      title: '9x39 Delici Mühendislik',
+      description: 'Sahadayken VSS ve Özel Harekat (VSD) kuleleri +%12 saldırı hızı kazanır.'
+    },
+    extraPassive: {
+      title: 'Yakın Mesafe Çarpanı',
+      description: 'Zombiler Ayıboğan Fırat\'a ne kadar yakınsa o kadar fazla hasar alır (uzak menzilde 1.0x, dibinde 2.5x hasar!).'
+    },
+    basicAttack: {
+      type: 'ranged_asval',
+      name: 'Entegre Susturuculu AS Val (9x39)',
+      damage: 16,
+      damageText: '16–40 (Mesafeye Göre)',
+      attackSpeed: 0.34,
+      rangeLabel: 'Orta Menzil (Yakında Dev Hasar)',
+      description: '9x39 subsonic zırh delici mermilerle seri ateş eder; hedef yaklaştıkça hasar 2.5 katına kadar çıkar.'
+    },
+    ability: {
+      kind: 'active',
+      name: 'Mermi Yağmuru',
+      cooldown: 100,
+      duration: 6,
+      totalMaxHpPercent: 0.70,
+      description: 'Tepeden 6 saniye boyunca yoğun 9x39 mermi yağmuru başlatır ve haritadaki TÜM zombilere 6 saniye sonunda toplam %70 zırh delici hasar verir.'
+    },
+    stats: { damage: 92, speed: 94, utility: 88 }
   }
 ];

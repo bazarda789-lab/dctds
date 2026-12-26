@@ -57,7 +57,8 @@
     'hero-agir-komutan-durukan': { x: 0.04, y: -0.66 },
     'hero-komutan-sensel':       { x: 0.24, y: -0.52 },
     'hero-korucu-canikli':       { x: 0.44, y: -0.54 },
-    'hero-ustun-yasam-formu':    { x: 0.38, y: -0.52 }
+    'hero-ustun-yasam-formu':    { x: 0.38, y: -0.52 },
+    'hero-ayibogan-firat':       { x: 0.42, y: -0.52 }
   };
   const SUMMON_IMAGES = {
     turret: 'summons/akif_turret.png',
@@ -1775,6 +1776,22 @@
       spawnRingEffect(targetArg.u, targetArg.v, 0.068, '#38bdf8', 0.48);
       spawnRingEffect(targetArg.u, targetArg.v, 0.045, '#facc15', 0.35);
       notify('⚡ Elektrik Tuzağı kuruldu! 8 sn boyunca temas eden zombileri anında yok eder!');
+    } else if (hero.id === 'hero-ayibogan-firat') {
+      // Ayıboğan Fırat: 6 saniye süren Mermi Yağmuru — haritadaki TÜM zombilere toplam %70 hasar!
+      playSfx('shoot_vss');
+      triggerScreenShake(0.32, 8);
+      game.bulletRain = {
+        active: true,
+        timer: ab.duration || 6.0,
+        duration: ab.duration || 6.0,
+        totalPct: ab.totalMaxHpPercent || 0.70,
+        tickInterval: 0.25,
+        tickAcc: 0,
+        visualAcc: 0,
+        owner: heroUnit
+      };
+      spawnRingEffect(0.24, 0.50, 0.28, '#10b981', 0.65);
+      notify('🌧️ MERMİ YAĞMURU! 6 sn boyunca haritadaki tüm zombilere toplam %70 9x39 hasarı!');
     }
 
     // Kahraman seviyesine + Maç içi seviyesine (her 5 seviyede -1.5s) göre CD indirimi
@@ -2210,6 +2227,17 @@
         spawnRingEffect(u.u, u.v, 0.045, '#fde047', 0.34);
         spawnFloatingText(u.u, u.v - 0.06, '🔄 8/8 ŞARJÖR!', '#fde047');
       }
+    } else if (u.def.id === 'hero-ayibogan-firat') {
+      // Ayıboğan Fırat: Entegre susturuculu AS Val (9x39) — Zombi yaklaştıkça hasar 2.5x'e kadar artar!
+      playSfx('shoot_vss');
+      const dist = normDist(target.u, target.v, u.u, u.v);
+      const distRatio = Math.max(0, Math.min(1, dist / Math.max(0.01, u.range)));
+      const closeMult = 1 + (1 - distRatio) * 1.5;
+      const finalDmg = dmg * closeMult;
+      const trailCol = closeMult >= 1.85 ? '#10b981' : '#a855f7';
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, trailCol, 18, 0.085);
+      spawnSmokeBurst(muzzle.u, muzzle.v, 'rgba(226, 232, 240, 0.6)', 2, 0.014);
+      damageZombie(target, finalDmg, { sourceUnit: u, armorPierce: true });
     } else if (u.def.id === 'hero-korucu-canikli') {
       // Korucu Canikli: .50 Cal Ağır Zırh Delici mermi (yüksek delme / pierce + mavi-altın izli!)
       playSfx('shoot_sniper');
@@ -2240,6 +2268,47 @@
     if (!game || game.over || game.paused) return;
 
     if (game.shakeTimer > 0) game.shakeTimer = Math.max(0, game.shakeTimer - dt);
+
+    // Ayıboğan Fırat — Mermi Yağmuru (6 sn boyunca tepeden tüm zombilere toplam %70 hasar)
+    if (game.bulletRain && game.bulletRain.active) {
+      const br = game.bulletRain;
+      br.timer -= dt;
+      br.tickAcc += dt;
+      br.visualAcc += dt;
+
+      if (br.visualAcc >= 0.055) {
+        br.visualAcc = 0;
+        for (let k = 0; k < 3; k += 1) {
+          const tu = 0.04 + Math.random() * 0.42;
+          const tv = 0.12 + Math.random() * 0.78;
+          const fu = tu - 0.04 + (Math.random() - 0.5) * 0.04;
+          spawnBulletSprite(fu, -0.05, tu, tv, BULLET_VSS_PATH, '#10b981', 16, 0.14);
+          if (k === 0) spawnSmokeBurst(tu, tv, '#fbbf24', 2, 0.016);
+        }
+      }
+
+      const tickStep = br.tickInterval || 0.25;
+      while (br.tickAcc >= tickStep) {
+        br.tickAcc -= tickStep;
+        const totalTicks = Math.max(1, Math.round((br.duration || 6.0) / tickStep));
+        const pctPerTick = (br.totalPct || 0.70) / totalTicks;
+        playSfx('shoot_vss');
+        game.zombies.forEach((z) => {
+          if (!z.dead && z.side === 'player') {
+            damageZombie(z, Math.max(1, z.maxHp * pctPerTick), {
+              sourceUnit: br.owner,
+              armorPierce: true,
+              silentHit: true
+            });
+            if (!z.dead) z.hitFlashTimer = 0.08;
+          }
+        });
+      }
+
+      if (br.timer <= 0) {
+        br.active = false;
+      }
+    }
 
     if (game.globalBuffs.playerSpeedTimer > 0) {
       game.globalBuffs.playerSpeedTimer = Math.max(0, game.globalBuffs.playerSpeedTimer - dt);
@@ -2682,6 +2751,14 @@
         // Üstün Yaşam Formu Kimyası: Tüm dost askerlere +%8 saldırı hızı
         if (!u.isHero && hasPlayerHeroId('hero-ustun-yasam-formu')) {
           speedMult *= 1.08;
+        }
+        // Ayıboğan Fırat Kimyası: VSS ve Özel Harekat (VSD) kuleleri +%12 saldırı hızı
+        if (
+          !u.isHero &&
+          (u.def.id === 'tower-vss' || u.def.id === 'tower-ozel-harekat-vsd') &&
+          hasPlayerHeroId('hero-ayibogan-firat')
+        ) {
+          speedMult *= 1.12;
         }
       } else {
         speedMult *= Math.max(0.35, 1 - game.globalBuffs.botSpeedPenalty);
@@ -3271,7 +3348,8 @@
             u.def.id === 'hero-bazrcan' ||
             u.def.id === 'hero-korucu-canikli' ||
             u.def.id === 'hero-agir-komutan-durukan' ||
-            u.def.id === 'hero-ustun-yasam-formu';
+            u.def.id === 'hero-ustun-yasam-formu' ||
+            u.def.id === 'hero-ayibogan-firat';
           const isArhan = u.def.id === 'hero-arhan-hoca';
 
           if (mLvl >= 5) {
@@ -4876,6 +4954,7 @@
       targetingMode: null,
       playerHeroUnit: null,
       heroAbilityCd: 0,
+      bulletRain: null,
       zombieSendCds: {},
       globalBuffs: {
         playerSpeedBonus: 0,

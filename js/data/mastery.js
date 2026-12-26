@@ -18,7 +18,8 @@ window.TDData.masteryTitles = {
   'hero-teknoloji-uzmani-dodi': 'Oyun Yapımcısı',
   'hero-bazrcan':               'Tetikçi',
   'hero-komutan-sensel':        'Cephe Mareşali',
-  'hero-ustun-yasam-formu':     'Altın Revolver'
+  'hero-ustun-yasam-formu':     'Altın Revolver',
+  'hero-ayibogan-firat':        '9x39 Manyağı'
 };
 
 window.TDData.rankFrames = [
