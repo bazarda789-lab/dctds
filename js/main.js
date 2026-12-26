@@ -2046,6 +2046,7 @@
             towers: getSelectedTowers(),
             map: chosenMap,
             ammoType: selectedAmmo,
+            playerTrophies: account.trophies || 0,
             onlineMatch: activeOnlineMatch,
             onToast: showToast,
             onMatchEnd,

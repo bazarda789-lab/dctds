@@ -7,28 +7,28 @@
   'use strict';
 
   const SETTINGS_KEY = 'dctds_audio_settings_v1';
-  const MAX_CONCURRENT_SFX = 8;
+  const MAX_CONCURRENT_SFX = 28;
 
-  // Her ses için dengeli varsayılan kazanç (gain) ve spam engelleme (throttleMs)
+  // Her ses için dengeli varsayılan kazanç (gain) ve düşük throttleMs (atış sesleri asla düşmez)
   const SFX_CONFIG = {
-    ui_hover:      { file: 'audio/ui_hover.mp3',      gain: 0.26, throttleMs: 60 },
-    ui_click:      { file: 'audio/ui_click.mp3',      gain: 0.35, throttleMs: 40 },
-    buy_sell:      { file: 'audio/buy_sell.mp3',      gain: 0.36, throttleMs: 60 },
-    upgrade:       { file: 'audio/upgrade.mp3',       gain: 0.42, throttleMs: 80 },
-    pack_shake:    { file: 'audio/pack_shake.mp3',    gain: 0.40, throttleMs: 120 },
-    pack_open:     { file: 'audio/pack_open.mp3',     gain: 0.45, throttleMs: 120 },
-    card_flip:     { file: 'audio/card_flip.mp3',     gain: 0.35, throttleMs: 50 },
-    place_tower:   { file: 'audio/place_tower.mp3',   gain: 0.35, throttleMs: 55 },
-    shoot_piyade:  { file: 'audio/shoot_piyade.mp3',  gain: 0.25, throttleMs: 60 },
-    shoot_pompali: { file: 'audio/shoot_pompali.mp3', gain: 0.32, throttleMs: 60 },
-    shoot_sniper:      { file: 'audio/shoot_sniper.mp3',      gain: 0.34, throttleMs: 60 },
-    heavy_sniper_shot: { file: 'audio/heavy_sniper_shot.mp3', gain: 0.46, throttleMs: 80 },
-    shoot_havan:   { file: 'audio/shoot_havan.mp3',   gain: 0.34, throttleMs: 70 },
-    shoot_vss:     { file: 'audio/shoot_vss.mp3',     gain: 0.30, throttleMs: 50, autoSlice: true },
-    shoot_flamethrower: { file: 'audio/shoot_flamethrower.mp3', gain: 0.30, throttleMs: 650 },
-    explosion:     { file: 'audio/explosion.mp3',     gain: 0.45, throttleMs: 60 },
-    zombie_hit:    { file: 'audio/zombie_hit.mp3',    gain: 0.22, throttleMs: 60 },
-    zombie_die:    { file: 'audio/zombie_die.mp3',    gain: 0.28, throttleMs: 60 },
+    ui_hover:      { file: 'audio/ui_hover.mp3',      gain: 0.26, throttleMs: 45 },
+    ui_click:      { file: 'audio/ui_click.mp3',      gain: 0.35, throttleMs: 30 },
+    buy_sell:      { file: 'audio/buy_sell.mp3',      gain: 0.36, throttleMs: 45 },
+    upgrade:       { file: 'audio/upgrade.mp3',       gain: 0.42, throttleMs: 60 },
+    pack_shake:    { file: 'audio/pack_shake.mp3',    gain: 0.40, throttleMs: 100 },
+    pack_open:     { file: 'audio/pack_open.mp3',     gain: 0.45, throttleMs: 100 },
+    card_flip:     { file: 'audio/card_flip.mp3',     gain: 0.35, throttleMs: 35 },
+    place_tower:   { file: 'audio/place_tower.mp3',   gain: 0.35, throttleMs: 40 },
+    shoot_piyade:  { file: 'audio/shoot_piyade.mp3',  gain: 0.24, throttleMs: 14 },
+    shoot_pompali: { file: 'audio/shoot_pompali.mp3', gain: 0.32, throttleMs: 16 },
+    shoot_sniper:      { file: 'audio/shoot_sniper.mp3',      gain: 0.34, throttleMs: 16 },
+    heavy_sniper_shot: { file: 'audio/heavy_sniper_shot.mp3', gain: 0.46, throttleMs: 20 },
+    shoot_havan:   { file: 'audio/shoot_havan.mp3',   gain: 0.34, throttleMs: 20 },
+    shoot_vss:     { file: 'audio/shoot_vss.mp3',     gain: 0.30, throttleMs: 14, autoSlice: true },
+    shoot_flamethrower: { file: 'audio/shoot_flamethrower.mp3', gain: 0.30, throttleMs: 520 },
+    explosion:     { file: 'audio/explosion.mp3',     gain: 0.44, throttleMs: 30 },
+    zombie_hit:    { file: 'audio/zombie_hit.mp3',    gain: 0.20, throttleMs: 55 },
+    zombie_die:    { file: 'audio/zombie_die.mp3',    gain: 0.26, throttleMs: 45 },
     durukan_shout: { file: 'audio/durukan_shout.mp3', gain: 0.45, throttleMs: 150 },
     bazrcan_snipe: { file: 'audio/bazrcan_snipe.mp3', gain: 0.45, throttleMs: 150 },
     arhan_protein: { file: 'audio/arhan_protein.mp3', gain: 0.45, throttleMs: 150 },
@@ -208,7 +208,18 @@
     }
 
     const buffer = buffers.get(key);
-    if (!buffer) return;
+    if (!buffer) {
+      // Buffer henüz çözülmediyse clone/pool HTML5 Audio fallback ile atış sesini kaçırma
+      try {
+        lastPlayedAt[key] = nowMs;
+        const a = new Audio(encodeURI(cfg.file));
+        a.volume = clamp01(settings.master * settings.sfx * cfg.gain);
+        a.play().catch(() => {});
+      } catch {
+        // Sessiz geç
+      }
+      return;
+    }
 
     try {
       lastPlayedAt[key] = nowMs;

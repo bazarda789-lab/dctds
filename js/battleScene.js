@@ -35,6 +35,7 @@
   const WINE_GLASS_PATH = 'props/wine_glass.png';
   const CASINO_CHIPS_PATH = 'props/casino_chips.png';
   const BUNKER_HAZARD_TEX_PATH = 'textures/bunker_armor_hazard.jpeg';
+  const MUZZLE_FLASH_PATH = 'effects/muzzle_flash.webp';
 
   // Her kule ve kahraman için silah namlu ucu (muzzle) offsetleri (sprite yüksekliğine oranlı)
   const MUZZLE_OFFSETS = {
@@ -1969,19 +1970,93 @@
     });
   }
 
+  function upgradeBotUnit(unit) {
+    if (!unit || unit.isHero || unit.side !== 'bot') return false;
+    const nextUp = (unit.def.upgrades || []).find((up) => up.level === unit.level + 1);
+    if (!nextUp || game.botCash < nextUp.cost) return false;
+    game.botCash -= nextUp.cost;
+    unit.level = nextUp.level;
+    unit.totalSpent += nextUp.cost;
+    unit.computed = computeTowerStats(unit.def, unit.level);
+    unit.range = unit.computed.range;
+    getImage(unit.computed.image);
+    spawnUpgradeFlash(unit.u, unit.v);
+    return true;
+  }
+
   function updateBotAI(dt) {
     game.botDecisionTimer -= dt;
+    if (game.botEmergencyBoostCd > 0) game.botEmergencyBoostCd = Math.max(0, game.botEmergencyBoostCd - dt);
+    if (game.botEmergencyBoostTimer > 0) game.botEmergencyBoostTimer = Math.max(0, game.botEmergencyBoostTimer - dt);
     if (game.botDecisionTimer > 0) return;
-    game.botDecisionTimer = 2.6;
+
+    // Oyuncunun kupasına (trophies) göre dinamik Bot zeka & zorluk kademesi
+    const trophies = game.playerTrophies || 0;
+    const tier = trophies >= 1000 ? 'high' : trophies >= 300 ? 'mid' : 'low';
+    const decisionCd = tier === 'high' ? 1.0 : tier === 'mid' ? 1.55 : 2.4;
+    const upgradeChance = tier === 'high' ? 0.85 : tier === 'mid' ? 0.65 : 0.35;
+    const maxUpgradeLvl = tier === 'low' ? 2 : 3;
+    const reserveCash = tier === 'high' ? 240 : tier === 'mid' ? 200 : 140;
+    game.botDecisionTimer = decisionCd;
 
     const allTowers = TOWERS_DATA();
     const botTowers = game.units.filter((u) => u.side === 'bot');
     const spots = getActiveBotSpots();
+    const botZombies = game.zombies.filter((z) => !z.dead && z.side === 'bot');
+    const hasThreatBoss = botZombies.some((z) => z.id === 'boss' || z.id === 'mega_boss' || z.id === 'shield' || z.id === 'armored');
 
+    // Yüksek / Orta kupa: Kritik dalgada veya can düşünce Bot acil savunma takviyesi açar
+    if (tier !== 'low' && game.botEmergencyBoostCd <= 0 && (hasThreatBoss || game.botHp < 95) && botTowers.length >= 2) {
+      game.botEmergencyBoostTimer = 6.0;
+      game.botEmergencyBoostCd = tier === 'high' ? 36 : 50;
+      spawnRingEffect(0.75, 0.5, 0.24, '#f59e0b', 0.55);
+    }
+
+    // 1. Önce mevcut kuleleri yükselt (özellikle Orta/Yüksek kupada israfı önler ve erken ölümü engeller)
+    const upgradable = botTowers
+      .filter((u) => {
+        if (u.level >= maxUpgradeLvl) return false;
+        const nextUp = (u.def.upgrades || []).find((up) => up.level === u.level + 1);
+        return nextUp && game.botCash >= nextUp.cost;
+      })
+      .sort((a, b) => (b.damageDealt || 0) - (a.damageDealt || 0));
+
+    if (upgradable.length > 0 && (botTowers.length >= 3 || hasThreatBoss) && Math.random() < upgradeChance) {
+      if (upgradeBotUnit(upgradable[0])) return;
+    }
+
+    // 2. Stratejik kule seçimi (yol kapsaması, erken kalabalık, R5+ kamuflaj, R7+ zırh/kalkan/boss)
     if (botTowers.length < spots.length) {
-      const affordable = allTowers.filter((t) => t.cost <= game.botCash && t.id !== 'tower-radar');
-      if (affordable.length > 0 && (botTowers.length < 4 || Math.random() < 0.65)) {
-        const pick = affordable[Math.floor(Math.random() * affordable.length)];
+      const hasRadar = botTowers.some((u) => u.def.id === 'tower-radar');
+      const hasAntiArmor = botTowers.some(
+        (u) => u.def.id === 'tower-vss' || u.def.id === 'tower-havan' || u.def.id === 'tower-ozel-harekat-vsd' || u.def.id === 'tower-agir-sniper'
+      );
+      const mortarCount = botTowers.filter((u) => u.def.id === 'tower-havan').length;
+      const heavyCount = botTowers.filter((u) => u.def.id === 'tower-agir-sniper').length;
+
+      let preferredIds = ['tower-piyade', 'tower-pompali'];
+      if (game.round >= 5 && !hasRadar && tier !== 'low') {
+        preferredIds = ['tower-radar', 'tower-vss', 'tower-keskin'];
+      } else if ((game.round >= 7 || hasThreatBoss) && !hasAntiArmor) {
+        preferredIds = ['tower-vss', 'tower-ozel-harekat-vsd', 'tower-havan', 'tower-agir-sniper', 'tower-keskin'];
+      } else if (game.round >= 10) {
+        preferredIds = ['tower-agir-sniper', 'tower-ozel-harekat-vsd', 'tower-vss', 'tower-havan', 'tower-keskin', 'tower-alev'];
+      } else if (botTowers.length >= 2) {
+        preferredIds = ['tower-pompali', 'tower-vss', 'tower-keskin', 'tower-piyade', 'tower-havan'];
+      }
+
+      const pool = allTowers.filter((t) => {
+        if (t.cost > game.botCash) return false;
+        if (t.id === 'tower-mafia') return false;
+        if (t.id === 'tower-havan' && mortarCount >= 3) return false;
+        if (t.id === 'tower-agir-sniper' && heavyCount >= 3) return false;
+        return true;
+      });
+      const preferred = pool.filter((t) => preferredIds.includes(t.id));
+      const pickList = preferred.length > 0 ? preferred : pool;
+
+      if (pickList.length > 0 && (botTowers.length < 4 || game.botCash >= reserveCash || Math.random() < 0.7)) {
+        const pick = pickList[Math.floor(Math.random() * pickList.length)];
         const spot = spots[botTowers.length];
         if (spot) {
           game.botCash -= pick.cost;
@@ -1991,17 +2066,19 @@
       }
     }
 
+    // 3. Kupa seviyesine göre ekonomi & baskı zombisi gönderimi
     const zombies = ZOMBIES_DATA();
     let sendId = 'walker';
-    if (game.round >= 8 && game.botCash >= 280 && Math.random() < 0.3) sendId = 'shield';
-    else if (game.round >= 6 && game.botCash >= 170 && Math.random() < 0.35) sendId = 'camo';
-    else if (game.round >= 5 && game.botCash >= 220 && Math.random() < 0.3) sendId = 'toxic';
-    else if (game.round >= 4 && game.botCash >= 60 && Math.random() < 0.5) sendId = 'sprinter';
+    if (tier === 'high' && game.round >= 9 && game.botCash >= 600 && Math.random() < 0.35) sendId = 'bomber';
+    else if (game.round >= 8 && game.botCash >= 480 && Math.random() < (tier === 'high' ? 0.45 : 0.3)) sendId = 'shield';
+    else if (game.round >= 6 && game.botCash >= 340 && Math.random() < 0.38) sendId = 'camo';
+    else if (game.round >= 5 && game.botCash >= 360 && Math.random() < 0.32) sendId = 'toxic';
+    else if (game.round >= 4 && game.botCash >= 220 && Math.random() < 0.55) sendId = 'sprinter';
 
     const zDef = zombies.find((z) => z.id === sendId);
-    if (zDef && game.botCash >= zDef.cost + 120) {
+    if (zDef && game.botCash >= zDef.cost + reserveCash) {
       game.botCash -= zDef.cost;
-      game.botEco += zDef.eco;
+      game.botEco = Math.max(100, game.botEco + zDef.eco);
       spawnZombie(zDef.id, 'player');
     }
   }
@@ -2876,6 +2953,7 @@
         }
       } else {
         speedMult *= Math.max(0.35, 1 - game.globalBuffs.botSpeedPenalty);
+        if ((game.botEmergencyBoostTimer || 0) > 0) speedMult *= 1.25;
       }
 
       // AĞIR KESKİN NİŞANCI: 25 sn atış döngüsü (0..1.8s reload -> 1.8..20s idle -> 20..25s 5 sn kırmızı lazer kilidi -> ATEŞ!)
@@ -3903,14 +3981,25 @@
         ctx.lineTo(px, py);
         ctx.stroke();
 
-        // Kısa namlu parlaması (ilk %35 sürede)
-        if (t < 0.35) {
-          const fp = 1 - t / 0.35;
-          ctx.globalAlpha = fp * 0.85;
-          ctx.fillStyle = '#fef08a';
-          ctx.beginPath();
-          ctx.arc(x1, y1, 6.5 * fp, 0, Math.PI * 2);
-          ctx.fill();
+        // Dinamik Namlu Ucu Alevi (effects/muzzle_flash.webp — hedef açısına göre döndürülmüş 75ms ölçek/opaklık efekti)
+        if (t < 0.68) {
+          const fp = 1 - t / 0.68;
+          const flashImg = getImage(MUZZLE_FLASH_PATH);
+          ctx.save();
+          ctx.translate(x1, y1);
+          ctx.rotate(angle);
+          ctx.globalAlpha = Math.min(1, fp * 1.15);
+          if (flashImg && flashImg.complete && flashImg.naturalWidth > 0) {
+            const fSize = (28 + (e.heightPx || 18) * 0.7) * (0.75 + 0.45 * Math.sin(fp * Math.PI * 0.65));
+            const fAspect = flashImg.naturalWidth / flashImg.naturalHeight;
+            ctx.drawImage(flashImg, -fSize * 0.18, -fSize * 0.5, fSize * fAspect, fSize);
+          } else {
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 7 * fp, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
 
         // Dönen yönlü mermi sprite'ı
@@ -5142,6 +5231,7 @@
     getImage(WINE_GLASS_PATH);
     getImage(CASINO_CHIPS_PATH);
     getImage(BUNKER_HAZARD_TEX_PATH);
+    getImage(MUZZLE_FLASH_PATH);
     [1, 2, 3].forEach((lv) => {
       ['idle', 'aim', 'reload'].forEach((pose) => {
         getImage(`towers/agir_sniper_lv${lv}_${pose}.png`);
@@ -5170,6 +5260,9 @@
       isOnline,
       onlineMatch: options.onlineMatch || null,
       ammoType: options.ammoType || 'fmj',
+      playerTrophies: options.playerTrophies || 0,
+      botEmergencyBoostCd: 0,
+      botEmergencyBoostTimer: 0,
       selectedHero: options.hero || null,
       selectedHeroSkin: options.heroSkin || null,
       heroLevel: options.heroLevel || 1,
