@@ -41,6 +41,7 @@
     'tower-piyade':              { x: 0.36, y: -0.50 },
     'tower-pompali':             { x: 0.34, y: -0.47 },
     'tower-keskin':              { x: 0.48, y: -0.52 },
+    'tower-agir-sniper':         { x: 0.50, y: -0.52 },
     'tower-havan':               { x: 0.12, y: -0.68 },
     'tower-vss':                 { x: 0.42, y: -0.50 },
     'tower-ozel-harekat-vsd':    { x: 0.46, y: -0.54 },
@@ -340,10 +341,16 @@
 
   const MAX_MORTARS = 3;
   const MAX_MAFIA = 1;
+  const MAX_HEAVY_SNIPERS = 3;
 
   function getPlayerMafiaCount() {
     if (!game) return 0;
     return game.units.filter((u) => u.side === 'player' && !u.isHero && u.def.id === 'tower-mafia').length;
+  }
+
+  function getPlayerHeavySniperCount() {
+    if (!game) return 0;
+    return game.units.filter((u) => u.side === 'player' && !u.isHero && u.def.id === 'tower-agir-sniper').length;
   }
   const MAX_HERO_MATCH_LEVEL = 20;
 
@@ -369,7 +376,12 @@
 
   function isHighGroundUnit(def) {
     if (!def) return false;
-    return def.id === 'tower-havan' || def.id === 'tower-keskin' || def.id === 'hero-korucu-canikli';
+    return (
+      def.id === 'tower-havan' ||
+      def.id === 'tower-keskin' ||
+      def.id === 'tower-agir-sniper' ||
+      def.id === 'hero-korucu-canikli'
+    );
   }
 
   function getPlayerMortarCount() {
@@ -996,6 +1008,14 @@
   function getUnitDisplayImage(u) {
     if (!u) return '';
     if (u.isHero) return (u.skin && u.skin.image) || u.def.image;
+    if (u.def && u.def.id === 'tower-agir-sniper') {
+      const lv = Math.max(1, Math.min(3, u.level || 1));
+      const pose = u.heavyState || 'idle';
+      const primary = `towers/agir_sniper_lv${lv}_${pose}.png`;
+      const img = getImage(primary);
+      if (img && img.complete && img.naturalWidth > 0) return primary;
+      return `towers/agir_sniper_lv1_${pose}.png`;
+    }
     return (u.computed && u.computed.image) || u.def.image;
   }
 
@@ -1036,6 +1056,9 @@
       overclockGrace: 0,
       revolverShots: 0,
       reloadTimer: 0,
+      heavyState: 'idle',
+      heavyCycle: 18.0,
+      aimTarget: null,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -2034,6 +2057,7 @@
       if (u.def.id === 'tower-piyade' || u.def.id === 'tower-mafia') playSfx('shoot_piyade');
       else if (u.def.id === 'tower-pompali') playSfx('shoot_pompali');
       else if (u.def.id === 'tower-keskin') playSfx('shoot_sniper');
+      else if (u.def.id === 'tower-agir-sniper') playSfx('heavy_sniper_shot');
       else if (u.def.id === 'tower-havan') playSfx('shoot_havan');
       else if (u.def.id === 'tower-vss' || u.def.id === 'tower-ozel-harekat-vsd') playSfx('shoot_vss');
     }
@@ -2074,6 +2098,12 @@
     } else if (u.def.id === 'tower-keskin') {
       const trailCol = u.level >= 3 ? '#f59e0b' : '#38bdf8';
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 22, 0.085);
+    } else if (u.def.id === 'tower-agir-sniper') {
+      spawnLaserTracer(muzzle.u, muzzle.v, target.u, target.v, '#ef4444', u.level >= 3 ? 5.2 : 4.0, true);
+      spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, '#ef4444', 26, 0.08);
+      spawnRingEffect(target.u, target.v, 0.055, '#ef4444', 0.38);
+      spawnSmokeBurst(muzzle.u, muzzle.v, '#f8fafc', 5, 0.025);
+      if (isPlayer) triggerScreenShake(u.level >= 3 ? 0.28 : 0.18, u.level >= 3 ? 8 : 5);
     } else if (u.def.id === 'tower-vss') {
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, '#a855f7', 17, 0.095);
     } else if (u.def.id === 'tower-ozel-harekat-vsd') {
@@ -2766,6 +2796,50 @@
         speedMult *= Math.max(0.35, 1 - game.globalBuffs.botSpeedPenalty);
       }
 
+      // AĞIR KESKİN NİŞANCI: 25 sn atış döngüsü (0..4.5s reload -> 4.5..20s idle -> 20..25s 5 sn kırmızı lazer kilidi -> ATEŞ!)
+      if (!u.isHero && u.def.id === 'tower-agir-sniper') {
+        const cycleDur = baseCd || 25.0;
+        const aimWindow = (u.def.combat && u.def.combat.aimDuration) || 5.0;
+        const reloadDur = (u.def.combat && u.def.combat.reloadPoseDuration) || 4.5;
+        const aimStart = Math.max(reloadDur, cycleDur - aimWindow);
+
+        u.heavyCycle = (typeof u.heavyCycle === 'number' ? u.heavyCycle : 0) + dt * speedMult;
+
+        if (u.heavyCycle < reloadDur) {
+          u.heavyState = 'reload';
+          u.aimTarget = null;
+        } else if (u.heavyCycle < aimStart) {
+          u.heavyState = 'idle';
+          u.aimTarget = null;
+        } else {
+          u.heavyState = 'aim';
+          if (!u.aimTarget || u.aimTarget.dead || normDist(u.aimTarget.u, u.aimTarget.v, u.u, u.v) > effectiveRange) {
+            u.aimTarget = pickTarget(u, effectiveRange, canSeeCamo);
+          }
+          if (u.aimTarget) {
+            if (Math.abs(u.aimTarget.u - u.u) > 0.002) {
+              u.facing = u.aimTarget.u >= u.u ? 1 : -1;
+            }
+          }
+          if (u.heavyCycle >= cycleDur) {
+            if (u.aimTarget && !u.aimTarget.dead) {
+              const heliActive =
+                u.side === 'player' &&
+                hasPlayerHeroId('hero-korucu-canikli') &&
+                game.summons.some((s) => s.type === 'helicopter' && !s.exiting);
+              const dmgMult = 1 + radarDmg + (heliActive ? 0.15 : 0);
+              fireTowerAttack(u, u.aimTarget, dmgMult, canSeeCamo);
+              u.heavyCycle = 0;
+              u.heavyState = 'reload';
+              u.aimTarget = null;
+            } else {
+              u.heavyCycle = cycleDur - 0.05;
+            }
+          }
+        }
+        return;
+      }
+
       // ALEV MAKİNESİ: Menzilde zombi olduğu sürece kesintisiz alev konisi püskürtür
       if (!u.isHero && u.computed && u.computed.isFlamethrower) {
         const target = pickTarget(u, effectiveRange, canSeeCamo);
@@ -3303,6 +3377,42 @@
         }
 
         // ALEV MAKİNESİ: Tam namlu ucundan (muzzle) kesintisiz titreyen alev püskürtme konisi (flame_stream.png)
+        if (!u.isHero && u.def.id === 'tower-agir-sniper' && u.heavyState === 'aim' && u.aimTarget && !u.aimTarget.dead) {
+          const muzzle = getUnitMuzzleNorm(u);
+          const mx = muzzle.u * viewW;
+          const my = muzzle.v * viewH;
+          const zx = u.aimTarget.u * viewW;
+          const zy = u.aimTarget.v * viewH - 18;
+          const leftSec = Math.max(0.1, 25 - (u.heavyCycle || 20));
+          const progress = Math.max(0, Math.min(1, ((u.heavyCycle || 20) - 20) / 5));
+
+          ctx.save();
+          ctx.strokeStyle = `rgba(239, 68, 68, ${0.55 + progress * 0.42})`;
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 8 + progress * 10;
+          ctx.lineWidth = 1.6 + progress * 1.4;
+          ctx.setLineDash([8, 4]);
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.lineTo(zx, zy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Hedef kilit halkası (süre doldukça daralır)
+          const lockR = 26 - progress * 13;
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(zx, zy, lockR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fca5a5';
+          ctx.fillText(`🎯 ${leftSec.toFixed(1)}s`, zx, zy - lockR - 4);
+          ctx.restore();
+        }
+
         if (!u.isHero && u.computed && u.computed.isFlamethrower && u.flameActive) {
           const flameImg = getImage(FLAME_STREAM_PATH);
           if (flameImg && flameImg.complete && flameImg.naturalWidth > 0) {
@@ -4168,7 +4278,9 @@
           ? `<span class="unit-dock-tag" id="mortar-dock-tag">0/${MAX_MORTARS}</span>`
           : t.id === 'tower-mafia'
             ? `<span class="unit-dock-tag" id="mafia-dock-tag">0/${MAX_MAFIA}</span>`
-            : '';
+            : t.id === 'tower-agir-sniper'
+              ? `<span class="unit-dock-tag" id="heavy-sniper-dock-tag">0/${MAX_HEAVY_SNIPERS}</span>`
+              : '';
       cardsHtml.push(`
         <button type="button" class="unit-dock-card" data-dock-type="tower" data-dock-id="${t.id}">
           ${mortarBadge}
@@ -4257,12 +4369,18 @@
       const isMafia = !isHero && id === 'tower-mafia';
       const mafiaCount = isMafia ? getPlayerMafiaCount() : 0;
       const isMafiaMaxed = isMafia && mafiaCount >= MAX_MAFIA;
+      const isHeavySniper = !isHero && id === 'tower-agir-sniper';
+      const heavySniperCount = isHeavySniper ? getPlayerHeavySniperCount() : 0;
+      const isHeavySniperMaxed = isHeavySniper && heavySniperCount >= MAX_HEAVY_SNIPERS;
       const canAfford = game.playerCash >= def.cost;
 
       btn.classList.toggle('unit-dock-card--selected', Boolean(isSelected));
-      btn.classList.toggle('unit-dock-card--placed', isPlacedHero || isMortarMaxed || isMafiaMaxed);
-      btn.classList.toggle('unit-dock-card--poor', !isPlacedHero && !isMortarMaxed && !isMafiaMaxed && !canAfford);
-      btn.disabled = isPlacedHero || isMafiaMaxed;
+      btn.classList.toggle('unit-dock-card--placed', isPlacedHero || isMortarMaxed || isMafiaMaxed || isHeavySniperMaxed);
+      btn.classList.toggle(
+        'unit-dock-card--poor',
+        !isPlacedHero && !isMortarMaxed && !isMafiaMaxed && !isHeavySniperMaxed && !canAfford
+      );
+      btn.disabled = isPlacedHero || isMafiaMaxed || isHeavySniperMaxed;
 
       if (isHero) {
         const tag = btn.querySelector('#hero-dock-tag');
@@ -4281,6 +4399,14 @@
         if (mfTag) {
           mfTag.textContent = isMafiaMaxed ? `${MAX_MAFIA}/${MAX_MAFIA} (MAKS)` : `${mafiaCount}/${MAX_MAFIA}`;
           mfTag.classList.toggle('unit-dock-tag--limit', isMafiaMaxed);
+        }
+      } else if (isHeavySniper) {
+        const hsTag = btn.querySelector('#heavy-sniper-dock-tag');
+        if (hsTag) {
+          hsTag.textContent = isHeavySniperMaxed
+            ? `${MAX_HEAVY_SNIPERS}/${MAX_HEAVY_SNIPERS} (MAKS)`
+            : `${heavySniperCount}/${MAX_HEAVY_SNIPERS}`;
+          hsTag.classList.toggle('unit-dock-tag--limit', isHeavySniperMaxed);
         }
       }
     });
@@ -4405,6 +4531,10 @@
     }
     if (!isHero && def.id === 'tower-mafia' && getPlayerMafiaCount() >= MAX_MAFIA) {
       notify(`Maçta en fazla ${MAX_MAFIA} İtalyan Mafya (Don) koyabilirsin!`, 'warn');
+      return;
+    }
+    if (!isHero && def.id === 'tower-agir-sniper' && getPlayerHeavySniperCount() >= MAX_HEAVY_SNIPERS) {
+      notify(`Maçta en fazla ${MAX_HEAVY_SNIPERS} Ağır Keskin Nişancı koyabilirsin!`, 'warn');
       return;
     }
     if (game.playerCash < def.cost) {
@@ -4542,6 +4672,11 @@
         }
         if (!isHero && def.id === 'tower-mafia' && getPlayerMafiaCount() >= MAX_MAFIA) {
           notify(`Maçta en fazla ${MAX_MAFIA} İtalyan Mafya (Don) koyabilirsin!`, 'warn');
+          cancelSelection();
+          return;
+        }
+        if (!isHero && def.id === 'tower-agir-sniper' && getPlayerHeavySniperCount() >= MAX_HEAVY_SNIPERS) {
+          notify(`Maçta en fazla ${MAX_HEAVY_SNIPERS} Ağır Keskin Nişancı koyabilirsin!`, 'warn');
           cancelSelection();
           return;
         }
@@ -4904,6 +5039,11 @@
     getImage(WINE_GLASS_PATH);
     getImage(CASINO_CHIPS_PATH);
     getImage(BUNKER_HAZARD_TEX_PATH);
+    [1, 2, 3].forEach((lv) => {
+      ['idle', 'aim', 'reload'].forEach((pose) => {
+        getImage(`towers/agir_sniper_lv${lv}_${pose}.png`);
+      });
+    });
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
     containerEl = container;

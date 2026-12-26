@@ -468,5 +468,55 @@ window.TDData.towers = [
       }
     ],
     stats: { damage: 84, range: 74, fireRate: 86 }
+  },
+  {
+    id: 'tower-agir-sniper',
+    name: 'Ağır Keskin Nişancı',
+    category: 'Anti-Materyal • Maks 3 Adet',
+    rarity: 'legendary',
+    rarityLabel: 'Efsanevi',
+    cost: 950,
+    unlockCost: 1800,
+    maxPerPlayer: 3,
+    image: 'towers/agir_sniper_lv1_idle.png',
+    description: 'Maçta en fazla 3 adet koyulur! Her 25 sn\'de bir 5 sn kırmızı lazer kilidiyle hedef alır ve devasa zırh delici atış yapar (Lv1: 500, Lv2: 750, Lv3: 1000).',
+    combat: {
+      damage: 500,
+      attackSpeed: 25.0,
+      aimDuration: 5.0,
+      reloadPoseDuration: 4.5,
+      range: 20.0,
+      sfx: 'heavy_sniper_shot',
+      laserColor: '#ef4444',
+      aoeRadius: 0,
+      pierce: 2,
+      camoDetect: true,
+      armorPierce: true,
+      isHeavySniper: true
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'Termal Lazer Kilidi',
+        cost: 1200,
+        image: 'towers/agir_sniper_lv2_idle.png',
+        description: 'Hasar 750\'ye çıkar (+250), zırh ve kalkanları anında parçalar!',
+        mods: {
+          damageAdd: 250
+        }
+      },
+      {
+        level: 3,
+        name: 'Kıyamet Anti-Materyal',
+        cost: 2400,
+        image: 'towers/agir_sniper_lv3_idle.png',
+        description: 'Hasar 1000\'e çıkar (+250), 3 zombi delme ve dev ekran sarsıntılı ağır atış!',
+        mods: {
+          damageAdd: 250,
+          pierce: 3
+        }
+      }
+    ],
+    stats: { damage: 100, range: 100, fireRate: 18 }
   }
 ];
