@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261226_firat_skins">
-  <link rel="stylesheet" href="css/menu-rework.css?v=20261226_firat_skins">
+  <link rel="stylesheet" href="css/style.css?v=20261226_gold_crate_info">
+  <link rel="stylesheet" href="css/menu-rework.css?v=20261226_gold_crate_info">
 </head>
 <body>
   <!-- Arka Plan Taktik Katmanları -->
@@ -746,6 +746,7 @@
       <div class="modal-body">
         <div class="shop-packs-grid shop-packs-grid--4">
           <article class="pack-card">
+            <button type="button" class="pack-info-btn" data-pack-info="standard" title="Kasa İçeriği &amp; Şanslar">ⓘ ŞANSLAR</button>
             <div class="pack-visual">
               <img src="ui/standard_pack.png" alt="Standart Kart Kasası">
             </div>
@@ -758,6 +759,7 @@
           </article>
 
           <article class="pack-card pack-card--epic">
+            <button type="button" class="pack-info-btn" data-pack-info="epic" title="Kasa İçeriği &amp; Şanslar">ⓘ ŞANSLAR</button>
             <span class="pack-ribbon">3 ÖDÜL</span>
             <div class="pack-visual">
               <img src="ui/epic_pack.png" alt="Destansı Kart Kasası">
@@ -771,6 +773,7 @@
           </article>
 
           <article class="pack-card pack-card--skin-std">
+            <button type="button" class="pack-info-btn" data-pack-info="skin_standard" title="Kasa İçeriği &amp; Şanslar">ⓘ ŞANSLAR</button>
             <span class="pack-ribbon pack-ribbon--skin">KOSTÜM</span>
             <div class="pack-visual">
               <img src="ui/standard_pack.png" alt="Standart Kostüm Kasası">
@@ -784,6 +787,7 @@
           </article>
 
           <article class="pack-card pack-card--skin-epic">
+            <button type="button" class="pack-info-btn" data-pack-info="skin_epic" title="Kasa İçeriği &amp; Şanslar">ⓘ ŞANSLAR</button>
             <span class="pack-ribbon pack-ribbon--legendary">3 ÖDÜL • EFSANEVİ</span>
             <div class="pack-visual">
               <img src="ui/epic_pack.png" alt="Destansı Kostüm Kasası">
@@ -796,6 +800,26 @@
             </button>
           </article>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KASA İÇERİĞİ & ÇIKMA ŞANSLARI POPUP -->
+  <div id="crate-info-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="crate-info-title" hidden>
+    <div class="modal-panel modal-panel--crate-info">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">KASA İÇERİĞİ &amp; ÇIKMA ORANLARI</span>
+          <h2 id="crate-info-title" class="modal-title">KASA ŞANSLARI</h2>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="crate-info-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="crate-info-odds" class="crate-odds-pills"></div>
+        <div id="crate-info-grid" class="crate-items-grid"></div>
+        <p class="crate-info-note">
+          ⭐ <strong>Not:</strong> 15. Seviye Komutan Ustalık Altın Kostümleri (Altın Komutan Durukan, Altın Usta Mekanikçi, Altın Başkomutan Mareşal) yalnızca Komutan Ustalık Yolu ile açılır; kasalardan çıkmaz.
+        </p>
       </div>
     </div>
   </div>
@@ -1011,17 +1035,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
   <!-- Modüler Oyun Scriptleri -->
-  <script src="js/firebase.js?v=20261226_firat_skins"></script>
-  <script src="js/audio.js?v=20261226_firat_skins"></script>
-  <script src="js/data/heroes.js?v=20261226_firat_skins"></script>
-  <script src="js/data/mastery.js?v=20261226_firat_skins"></script>
-  <script src="js/data/skins.js?v=20261226_firat_skins"></script>
-  <script src="js/data/towers.js?v=20261226_firat_skins"></script>
-  <script src="js/data/zombies.js?v=20261226_firat_skins"></script>
-  <script src="js/data/maps.js?v=20261226_firat_skins"></script>
-  <script src="js/auth.js?v=20261226_firat_skins"></script>
-  <script src="js/online.js?v=20261226_firat_skins"></script>
-  <script src="js/battleScene.js?v=20261226_firat_skins"></script>
-  <script src="js/main.js?v=20261226_firat_skins"></script>
+  <script src="js/firebase.js?v=20261226_gold_crate_info"></script>
+  <script src="js/audio.js?v=20261226_gold_crate_info"></script>
+  <script src="js/data/heroes.js?v=20261226_gold_crate_info"></script>
+  <script src="js/data/mastery.js?v=20261226_gold_crate_info"></script>
+  <script src="js/data/skins.js?v=20261226_gold_crate_info"></script>
+  <script src="js/data/towers.js?v=20261226_gold_crate_info"></script>
+  <script src="js/data/zombies.js?v=20261226_gold_crate_info"></script>
+  <script src="js/data/maps.js?v=20261226_gold_crate_info"></script>
+  <script src="js/auth.js?v=20261226_gold_crate_info"></script>
+  <script src="js/online.js?v=20261226_gold_crate_info"></script>
+  <script src="js/battleScene.js?v=20261226_gold_crate_info"></script>
+  <script src="js/main.js?v=20261226_gold_crate_info"></script>
 </body>
 </html>

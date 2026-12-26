@@ -99,7 +99,13 @@
   }
 
   function isSkinUnlocked(skinId) {
-    return Array.isArray(account.unlockedSkins) && account.unlockedSkins.includes(skinId);
+    if (Array.isArray(account.unlockedSkins) && account.unlockedSkins.includes(skinId)) return true;
+    const s = SKINS.find((item) => item.id === skinId);
+    if (s && s.masteryLevelReq) {
+      const mXp = (account.heroMasteryXp && account.heroMasteryXp[s.heroId]) || 0;
+      return getMasteryProg(mXp).level >= s.masteryLevelReq;
+    }
+    return false;
   }
 
   function getEquippedSkin(heroId) {
@@ -1024,7 +1030,7 @@
                   class="skin-opt-btn skin-opt-btn--${s.rarity} ${isAct ? 'skin-opt-btn--active' : ''} ${owned ? '' : 'skin-opt-btn--locked'}"
                   data-equip-skin-hero="${hero.id}"
                   data-equip-skin-id="${s.id}"
-                  title="${owned ? s.description : 'Kilitli — Kostüm Kasasından çıkar!'}"
+                  title="${owned ? s.description : s.crateExcluded ? 'Kilitli — 15. Seviye Komutan Ustalık Ödülü (kasalardan çıkmaz)!' : 'Kilitli — Kostüm Kasasından çıkar!'}"
                   ${bgStyle}
                 >
                   ${propBadge}
@@ -1042,6 +1048,11 @@
     const masteryXp = (account.heroMasteryXp && account.heroMasteryXp[hero.id]) || 0;
     const mp = getMasteryProg(masteryXp);
     const heroTitle = MASTERY_TITLES[hero.id] || hero.role;
+    const goldMasterySkin = SKINS.find((s) => s.heroId === hero.id && s.masteryLevelReq === 15) || null;
+    const goldNodeUnlocked = Boolean(goldMasterySkin && mp.level >= 15);
+    const goldNodeLabel = goldMasterySkin
+      ? `${goldNodeUnlocked ? '✓ ' : '🔒 '}${goldMasterySkin.name}`
+      : '🔒 Lv.15 Altın Ödül';
     const masteryHtml = `
       <div class="mastery-track-box">
         <div class="mastery-head">
@@ -1060,9 +1071,9 @@
             <strong>LV.10 PROFİL PP</strong>
             <span>${mp.level >= 10 ? '✓ Açıldı' : '🔒 Komutan PP'}</span>
           </div>
-          <div class="mastery-node mastery-node--gold">
+          <div class="mastery-node mastery-node--gold ${goldNodeUnlocked ? 'mastery-node--unlocked' : ''}">
             <strong>LV.15 ALTIN SKİN</strong>
-            <span>🔒 COMING SOON</span>
+            <span>${goldNodeLabel}</span>
           </div>
         </div>
       </div>
@@ -1255,9 +1266,78 @@
       else if (r < 0.56) targetRarity = 'rare';
       else targetRarity = 'common';
     }
-    const pool = SKINS.filter((s) => s.rarity === targetRarity);
+    const crateSkins = SKINS.filter((s) => !s.crateExcluded);
+    const pool = crateSkins.filter((s) => s.rarity === targetRarity);
     if (pool.length > 0) return pool[Math.floor(Math.random() * pool.length)];
-    return SKINS[Math.floor(Math.random() * SKINS.length)];
+    return crateSkins[Math.floor(Math.random() * crateSkins.length)];
+  }
+
+  function openCrateInfoModal(packKey) {
+    const pack = PACKS[packKey];
+    const modal = document.getElementById('crate-info-modal');
+    const titleEl = document.getElementById('crate-info-title');
+    const oddsEl = document.getElementById('crate-info-odds');
+    const gridEl = document.getElementById('crate-info-grid');
+    if (!pack || !modal || !titleEl || !oddsEl || !gridEl) return;
+
+    titleEl.textContent = `${pack.name.toUpperCase()} — İÇERİK & ŞANSLAR`;
+
+    if (pack.kind === 'skins') {
+      const crateSkins = SKINS.filter((s) => !s.crateExcluded);
+      const oddsMap = pack.highOdds
+        ? { common: 12, rare: 32, epic: 34, legendary: 17, mythic: 5 }
+        : { common: 44, rare: 32, epic: 17, legendary: 5.5, mythic: 1.5 };
+      const order = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+      const labels = {
+        common: 'Sıradan',
+        rare: 'Nadir',
+        epic: 'Destansı',
+        legendary: 'Efsanevi',
+        mythic: 'Mistik'
+      };
+
+      oddsEl.innerHTML = order
+        .map((rk) => `<span class="crate-odds-pill crate-odds-pill--${rk}">${labels[rk]}: %${oddsMap[rk]}</span>`)
+        .join('');
+
+      const counts = {};
+      order.forEach((rk) => {
+        counts[rk] = crateSkins.filter((s) => s.rarity === rk).length;
+      });
+
+      const sortedSkins = crateSkins.slice().sort((a, b) => order.indexOf(b.rarity) - order.indexOf(a.rarity));
+      gridEl.innerHTML = sortedSkins
+        .map((s) => {
+          const perItem = counts[s.rarity] > 0 ? (oddsMap[s.rarity] / counts[s.rarity]).toFixed(2) : '0';
+          return `
+            <div class="crate-item-card crate-item-card--${s.rarity}">
+              <img src="${encodeURI(s.image)}" alt="${s.name}">
+              <span class="crate-item-name">${s.name}</span>
+              <span class="crate-item-chance">${labels[s.rarity] || s.rarityLabel} • %${perItem}</span>
+            </div>
+          `;
+        })
+        .join('');
+    } else {
+      const perHero = (100 / Math.max(1, HEROES.length)).toFixed(2);
+      oddsEl.innerHTML = `
+        <span class="crate-odds-pill crate-odds-pill--rare">Her Komutan Kartı Eşit Şans: %${perHero}</span>
+        <span class="crate-odds-pill crate-odds-pill--epic">Toplam Kart: ${pack.totalCards} Adet</span>
+      `;
+      gridEl.innerHTML = HEROES.map((h, idx) => {
+        const rk = getHeroRarityForCard(idx);
+        return `
+          <div class="crate-item-card crate-item-card--${rk}">
+            <img src="${encodeURI(h.image)}" alt="${h.name}">
+            <span class="crate-item-name">${h.name}</span>
+            <span class="crate-item-chance">Komutan Kartı • %${perHero}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    playAudio('ui_click');
+    openModal(modal);
   }
 
   function getHeroRarityForCard(idx) {
@@ -1354,7 +1434,8 @@
           if (i === WIN_INDEX) {
             item = res;
           } else if (pack.kind === 'skins') {
-            const rndSkin = SKINS[Math.floor(Math.random() * SKINS.length)];
+            const cratePool = SKINS.filter((s) => !s.crateExcluded);
+            const rndSkin = cratePool[Math.floor(Math.random() * cratePool.length)];
             item = {
               name: rndSkin.name,
               sub: rndSkin.rarityLabel.toUpperCase(),
@@ -2478,6 +2559,11 @@
     });
 
     dom.shopModal.addEventListener('click', (e) => {
+      const infoBtn = e.target.closest('[data-pack-info]');
+      if (infoBtn) {
+        openCrateInfoModal(infoBtn.dataset.packInfo);
+        return;
+      }
       const buyBtn = e.target.closest('[data-buy-pack]');
       if (!buyBtn || buyBtn.disabled) return;
       buyAndOpenPack(buyBtn.dataset.buyPack);

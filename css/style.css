@@ -5790,3 +5790,122 @@ button {
   gap: 12px;
   overflow: visible;
 }
+
+/* =========================================================
+   MAĞAZA KASA ŞANS / İÇERİK BUTONU VE POPUP MODAL
+   ========================================================= */
+.pack-card {
+  position: relative;
+}
+
+.pack-info-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  transition: transform 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pack-info-btn:hover {
+  transform: translateY(-1px);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.modal-panel--crate-info {
+  max-width: 820px;
+  width: min(94vw, 820px);
+}
+
+.crate-odds-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.crate-odds-pill {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 19, 0.85);
+}
+
+.crate-odds-pill--common    { border-color: #94a3b8; color: #cbd5e1; background: rgba(148, 163, 184, 0.16); }
+.crate-odds-pill--rare      { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.16); }
+.crate-odds-pill--epic      { border-color: #a855f7; color: #d8b4fe; background: rgba(168, 85, 247, 0.18); }
+.crate-odds-pill--legendary { border-color: #f59e0b; color: #fde68a; background: rgba(245, 158, 11, 0.20); }
+.crate-odds-pill--mythic    { border-color: #e11d48; color: #fda4af; background: rgba(225, 29, 72, 0.22); }
+
+.crate-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+  max-height: 48vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.crate-item-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  text-align: center;
+}
+
+.crate-item-card--common    { background: linear-gradient(160deg, rgba(148, 163, 184, 0.22), rgba(15, 20, 18, 0.92)); border-color: rgba(148, 163, 184, 0.55); }
+.crate-item-card--rare      { background: linear-gradient(160deg, rgba(56, 189, 248, 0.24), rgba(12, 20, 28, 0.92)); border-color: rgba(56, 189, 248, 0.65); }
+.crate-item-card--epic      { background: linear-gradient(160deg, rgba(168, 85, 247, 0.26), rgba(22, 14, 32, 0.92)); border-color: rgba(168, 85, 247, 0.7); }
+.crate-item-card--legendary { background: linear-gradient(160deg, rgba(245, 158, 11, 0.28), rgba(28, 20, 10, 0.92)); border-color: rgba(245, 158, 11, 0.8); }
+.crate-item-card--mythic    { background: linear-gradient(160deg, rgba(225, 29, 72, 0.34), rgba(28, 10, 16, 0.94)); border-color: rgba(225, 29, 72, 0.88); }
+
+.crate-item-card img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+}
+
+.crate-item-name {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.crate-item-chance {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fde68a;
+}
+
+.crate-info-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 0.78rem;
+  color: #fde68a;
+  line-height: 1.4;
+}

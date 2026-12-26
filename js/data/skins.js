@@ -231,5 +231,45 @@ window.TDData.skins = [
     hasCustomVfx: true,
     vfxNote: 'Özel Efekt: Efsanevi altın-amber 9x39 izli mermiler ve altın Mermi Yağmuru!',
     description: 'Efsanevi kostüm! Ayı postu omuzluğu ve altın-amber 9x39 mermi izleriyle cepheyi titretir.'
+  },
+  // 15. SEVİYE USTALIK ALTIN KOSTÜMLERİ (KASALARDAN ÇIKMAZ — crateExcluded: true)
+  {
+    id: 'skin-durukan-altin',
+    heroId: 'hero-agir-komutan-durukan',
+    name: 'Altın Komutan Durukan',
+    rarity: 'legendary',
+    rarityLabel: '15 Ustalık Altın',
+    image: 'skins/durukan_altin.png',
+    crateExcluded: true,
+    masteryLevelReq: 15,
+    hasCustomVfx: true,
+    vfxNote: '15. Seviye Ustalık Altın Ödülü — Kasalardan çıkmaz!',
+    description: 'Ağır Komutan Durukan 15. Seviye Ustalık Altın Kostümü (kasalardan çıkmaz).'
+  },
+  {
+    id: 'skin-akif-altin',
+    heroId: 'hero-mekanik-akif',
+    name: 'Altın Usta Mekanikçi',
+    rarity: 'legendary',
+    rarityLabel: '15 Ustalık Altın',
+    image: 'skins/akif_altin.png',
+    crateExcluded: true,
+    masteryLevelReq: 15,
+    hasCustomVfx: true,
+    vfxNote: '15. Seviye Ustalık Altın Ödülü — Kasalardan çıkmaz!',
+    description: 'Mekanik Akif 15. Seviye Ustalık Altın Kostümü (kasalardan çıkmaz).'
+  },
+  {
+    id: 'skin-sensel-altin',
+    heroId: 'hero-komutan-sensel',
+    name: 'Altın Başkomutan Mareşal',
+    rarity: 'legendary',
+    rarityLabel: '15 Ustalık Altın',
+    image: 'skins/sensel_altin.png',
+    crateExcluded: true,
+    masteryLevelReq: 15,
+    hasCustomVfx: true,
+    vfxNote: '15. Seviye Ustalık Altın Ödülü — Kasalardan çıkmaz!',
+    description: 'Komutan Şensel 15. Seviye Ustalık Altın Kostümü (kasalardan çıkmaz).'
   }
 ];
