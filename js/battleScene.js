@@ -1033,6 +1033,12 @@
       const aimImg = getImage(aimPath);
       if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
     }
+    if (u.def && u.def.id === 'tower-piyade' && (u.piyadeAimTimer || 0) > 0) {
+      const lv = Math.max(1, Math.min(3, u.level || 1));
+      const aimPath = `towers/piyade_lv${lv}_aim.png`;
+      const aimImg = getImage(aimPath);
+      if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
+    }
     return (u.computed && u.computed.image) || u.def.image;
   }
 
@@ -1078,6 +1084,7 @@
       aimTarget: null,
       vssAimTimer: 0,
       shotgunAimTimer: 0,
+      piyadeAimTimer: 0,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -2055,6 +2062,7 @@
     if (u.def.id === 'tower-piyade' && (c.burstCount || 1) > 1) {
       const count = c.burstCount;
       const interval = c.burstInterval || 0.075;
+      u.piyadeAimTimer = Math.max(u.piyadeAimTimer || 0, count * interval + 0.25);
       for (let i = 0; i < count; i += 1) {
         game.pendingBursts.push({
           kind: 'tower_burst',
@@ -2683,6 +2691,7 @@
         triggerUnitAttackAnim(b.unit, t.u, t.v);
         const muzzle = getUnitMuzzleNorm(b.unit);
         if (b.kind === 'tower_burst') {
+          if (b.unit.def && b.unit.def.id === 'tower-piyade') b.unit.piyadeAimTimer = 0.30;
           if (b.unit.side === 'player') playSfx(b.sfx || 'shoot_piyade');
           spawnBulletSprite(muzzle.u, muzzle.v, t.u, t.v, BULLET_RIFLE_PATH, '#f59e0b', 17, 0.095);
           damageZombie(t, b.calcDmg(t), b.dmgOpts || {});
@@ -2709,6 +2718,7 @@
       if (u.animTimer > 0) u.animTimer = Math.max(0, u.animTimer - dt);
       if (u.vssAimTimer > 0) u.vssAimTimer = Math.max(0, u.vssAimTimer - dt);
       if (u.shotgunAimTimer > 0) u.shotgunAimTimer = Math.max(0, u.shotgunAimTimer - dt);
+      if (u.piyadeAimTimer > 0) u.piyadeAimTimer = Math.max(0, u.piyadeAimTimer - dt);
       if (u.tempSpeedTimer > 0) {
         u.tempSpeedTimer -= dt;
         if (u.tempSpeedTimer <= 0) u.tempSpeedMult = 1;
@@ -5102,6 +5112,7 @@
       });
       getImage(`towers/vss_lv${lv}_aim.png`);
       getImage(`towers/shotgun_lv${lv}_aim.png`);
+      getImage(`towers/piyade_lv${lv}_aim.png`);
     });
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
