@@ -518,5 +518,70 @@ window.TDData.towers = [
       }
     ],
     stats: { damage: 100, range: 100, fireRate: 18 }
+  },
+  {
+    id: 'tower-karargah',
+    name: 'Karargah',
+    category: 'Ekonomi Kulesi • Maks 5 Adet',
+    rarity: 'rare',
+    rarityLabel: 'Nadir',
+    cost: 750,
+    unlockCost: 0,
+    maxPerPlayer: 5,
+    image: 'towers/karargah_lv1.webp',
+    description: 'Saldırı yapmaz; her tur sonunda otomatik para üretir (Lv1: +300$, Lv2: +500$, Lv3: +700$, Lv4: +900$, Lv5: +1900$). Maçta maks 5 adet!',
+    combat: {
+      damage: 0,
+      attackSpeed: 0,
+      range: 4.5,
+      sfx: 'buy_sell',
+      laserColor: '#fde047',
+      aoeRadius: 0,
+      isEconomy: true,
+      roundCashBonus: 300
+    },
+    upgrades: [
+      {
+        level: 2,
+        name: 'İkmal Deposu',
+        cost: 1100,
+        image: 'towers/karargah_lv2.webp',
+        description: 'Her tur sonu +500$ para üretir.',
+        mods: {
+          roundCashBonus: 500
+        }
+      },
+      {
+        level: 3,
+        name: 'Lojistik Merkezi',
+        cost: 1800,
+        image: 'towers/karargah_lv3.webp',
+        description: 'Her tur sonu +700$ para üretir.',
+        mods: {
+          roundCashBonus: 700
+        }
+      },
+      {
+        level: 4,
+        name: 'Taktik Hazine',
+        cost: 3200,
+        image: 'towers/karargah_lv4.webp',
+        description: 'Her tur sonu +900$ para üretir.',
+        mods: {
+          roundCashBonus: 900
+        }
+      },
+      {
+        level: 5,
+        name: 'Yüksek Komuta Karargahı',
+        cost: 6500,
+        image: 'towers/karargah_lv5.webp',
+        description: 'Maksimum ekonomi! Her tur sonu devasa +1900$ para üretir!',
+        mods: {
+          roundCashBonus: 1900
+        }
+      }
+    ],
+    stats: { damage: 0, range: 35, fireRate: 100 }
   }
 ];

@@ -344,6 +344,7 @@
   const MAX_MORTARS = 3;
   const MAX_MAFIA = 1;
   const MAX_HEAVY_SNIPERS = 3;
+  const MAX_KARARGAH = 5;
 
   function getPlayerMafiaCount() {
     if (!game) return 0;
@@ -353,6 +354,11 @@
   function getPlayerHeavySniperCount() {
     if (!game) return 0;
     return game.units.filter((u) => u.side === 'player' && !u.isHero && u.def.id === 'tower-agir-sniper').length;
+  }
+
+  function getPlayerKarargahCount() {
+    if (!game) return 0;
+    return game.units.filter((u) => u.side === 'player' && !u.isHero && u.def.id === 'tower-karargah').length;
   }
   const MAX_HERO_MATCH_LEVEL = 20;
 
@@ -487,6 +493,8 @@
       burnDuration: 0,
       knockback: 0,
       stunDuration: 0,
+      isEconomy: Boolean(base.isEconomy),
+      roundCashBonus: base.roundCashBonus || 0,
       buffAura: base.buffAura ? { ...base.buffAura } : null,
       image: def.image,
       tierName: 'Temel'
@@ -521,6 +529,7 @@
         if (m.knockback) stats.knockback = rangeToNorm(m.knockback);
         if (m.stunDuration) stats.stunDuration = m.stunDuration;
         if (m.projectileColor) stats.projectileColor = m.projectileColor;
+        if (m.roundCashBonus !== undefined) stats.roundCashBonus = m.roundCashBonus;
         if (m.buffAura) stats.buffAura = { ...m.buffAura };
       }
     }
@@ -2033,9 +2042,13 @@
       );
       const mortarCount = botTowers.filter((u) => u.def.id === 'tower-havan').length;
       const heavyCount = botTowers.filter((u) => u.def.id === 'tower-agir-sniper').length;
+      const karargahCount = botTowers.filter((u) => u.def.id === 'tower-karargah').length;
+      const maxBotKarargah = tier === 'high' ? 2 : 1;
 
       let preferredIds = ['tower-piyade', 'tower-pompali'];
-      if (game.round >= 5 && !hasRadar && tier !== 'low') {
+      if (game.round >= 2 && game.round <= 10 && botTowers.length >= 2 && karargahCount < maxBotKarargah && game.botCash >= 750 && Math.random() < 0.55) {
+        preferredIds = ['tower-karargah'];
+      } else if (game.round >= 5 && !hasRadar && tier !== 'low') {
         preferredIds = ['tower-radar', 'tower-vss', 'tower-keskin'];
       } else if ((game.round >= 7 || hasThreatBoss) && !hasAntiArmor) {
         preferredIds = ['tower-vss', 'tower-ozel-harekat-vsd', 'tower-havan', 'tower-agir-sniper', 'tower-keskin'];
@@ -2050,6 +2063,7 @@
         if (t.id === 'tower-mafia') return false;
         if (t.id === 'tower-havan' && mortarCount >= 3) return false;
         if (t.id === 'tower-agir-sniper' && heavyCount >= 3) return false;
+        if (t.id === 'tower-karargah' && karargahCount >= maxBotKarargah) return false;
         return true;
       });
       const preferred = pool.filter((t) => preferredIds.includes(t.id));
@@ -2576,6 +2590,26 @@
       if (radarCash > 0) {
         game.playerCash += radarCash;
         notify(`Radar tur geliri: +$${radarCash}!`);
+      }
+
+      // KARARGAH (Ekonomi Kulesi): Her tur sonunda seviye bazlı para üretir (+300 / +500 / +700 / +900 / +1900$)
+      let playerKarargahTotal = 0;
+      game.units.forEach((u) => {
+        if (!u.isHero && u.def.id === 'tower-karargah' && u.computed && u.computed.roundCashBonus > 0) {
+          const amt = u.computed.roundCashBonus;
+          if (u.side === 'player') {
+            game.playerCash += amt;
+            playerKarargahTotal += amt;
+          } else if (!game.isOnline) {
+            game.botCash += amt;
+          }
+          spawnRingEffect(u.u, u.v, 0.048, '#fde047', 0.42);
+          spawnFloatingText(u.u, u.v - 0.06, `+${amt}$`, '#fde047');
+        }
+      });
+      if (playerKarargahTotal > 0) {
+        playSfx('buy_sell');
+        notify(`🏛️ Karargah tur geliri: +$${playerKarargahTotal}!`);
       }
 
       // İtalyan Mafya (Don) Lv3 (Max): Her tur sonunda rakibin canından 5 götürür (30 HP sınırında durur!)
@@ -3736,15 +3770,15 @@
           ctx.restore();
         }
 
-        // Lv2/Lv3 yıldız rozeti
+        // Lv2..Lv5 yıldız / seviye rozeti
         if (!u.isHero && u.level > 1) {
           ctx.save();
           ctx.font = 'bold 12px "Chakra Petch", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = u.level === 3 ? '#fbbf24' : '#38bdf8';
+          ctx.fillStyle = u.level >= 5 ? '#fde047' : u.level >= 3 ? '#fbbf24' : '#38bdf8';
           ctx.strokeStyle = '#090d0b';
           ctx.lineWidth = 3;
-          const label = u.level === 3 ? '★★★' : '★★';
+          const label = u.level >= 4 ? `★ LV.${u.level}` : u.level === 3 ? '★★★' : '★★';
           ctx.strokeText(label, cx, cy - h + 6);
           ctx.fillText(label, cx, cy - h + 6);
           ctx.restore();
@@ -4460,7 +4494,9 @@
             ? `<span class="unit-dock-tag" id="mafia-dock-tag">0/${MAX_MAFIA}</span>`
             : t.id === 'tower-agir-sniper'
               ? `<span class="unit-dock-tag" id="heavy-sniper-dock-tag">0/${MAX_HEAVY_SNIPERS}</span>`
-              : '';
+              : t.id === 'tower-karargah'
+                ? `<span class="unit-dock-tag" id="karargah-dock-tag">0/${MAX_KARARGAH}</span>`
+                : '';
       cardsHtml.push(`
         <button type="button" class="unit-dock-card" data-dock-type="tower" data-dock-id="${t.id}">
           ${mortarBadge}
@@ -4564,15 +4600,21 @@
       const isHeavySniper = !isHero && id === 'tower-agir-sniper';
       const heavySniperCount = isHeavySniper ? getPlayerHeavySniperCount() : 0;
       const isHeavySniperMaxed = isHeavySniper && heavySniperCount >= MAX_HEAVY_SNIPERS;
+      const isKarargah = !isHero && id === 'tower-karargah';
+      const karargahCount = isKarargah ? getPlayerKarargahCount() : 0;
+      const isKarargahMaxed = isKarargah && karargahCount >= MAX_KARARGAH;
       const canAfford = game.playerCash >= def.cost;
 
       btn.classList.toggle('unit-dock-card--selected', Boolean(isSelected));
-      btn.classList.toggle('unit-dock-card--placed', isPlacedHero || isMortarMaxed || isMafiaMaxed || isHeavySniperMaxed);
+      btn.classList.toggle(
+        'unit-dock-card--placed',
+        isPlacedHero || isMortarMaxed || isMafiaMaxed || isHeavySniperMaxed || isKarargahMaxed
+      );
       btn.classList.toggle(
         'unit-dock-card--poor',
-        !isPlacedHero && !isMortarMaxed && !isMafiaMaxed && !isHeavySniperMaxed && !canAfford
+        !isPlacedHero && !isMortarMaxed && !isMafiaMaxed && !isHeavySniperMaxed && !isKarargahMaxed && !canAfford
       );
-      btn.disabled = isPlacedHero || isMafiaMaxed || isHeavySniperMaxed;
+      btn.disabled = isPlacedHero || isMafiaMaxed || isHeavySniperMaxed || isKarargahMaxed;
 
       if (isHero) {
         const tag = btn.querySelector('#hero-dock-tag');
@@ -4599,6 +4641,14 @@
             ? `${MAX_HEAVY_SNIPERS}/${MAX_HEAVY_SNIPERS} (MAKS)`
             : `${heavySniperCount}/${MAX_HEAVY_SNIPERS}`;
           hsTag.classList.toggle('unit-dock-tag--limit', isHeavySniperMaxed);
+        }
+      } else if (isKarargah) {
+        const kTag = btn.querySelector('#karargah-dock-tag');
+        if (kTag) {
+          kTag.textContent = isKarargahMaxed
+            ? `${MAX_KARARGAH}/${MAX_KARARGAH} (MAKS)`
+            : `${karargahCount}/${MAX_KARARGAH}`;
+          kTag.classList.toggle('unit-dock-tag--limit', isKarargahMaxed);
         }
       }
     });
@@ -4727,6 +4777,10 @@
     }
     if (!isHero && def.id === 'tower-agir-sniper' && getPlayerHeavySniperCount() >= MAX_HEAVY_SNIPERS) {
       notify(`Maçta en fazla ${MAX_HEAVY_SNIPERS} Ağır Keskin Nişancı koyabilirsin!`, 'warn');
+      return;
+    }
+    if (!isHero && def.id === 'tower-karargah' && getPlayerKarargahCount() >= MAX_KARARGAH) {
+      notify(`Maçta en fazla ${MAX_KARARGAH} Karargah koyabilirsin!`, 'warn');
       return;
     }
     if (game.playerCash < def.cost) {
@@ -4869,6 +4923,11 @@
         }
         if (!isHero && def.id === 'tower-agir-sniper' && getPlayerHeavySniperCount() >= MAX_HEAVY_SNIPERS) {
           notify(`Maçta en fazla ${MAX_HEAVY_SNIPERS} Ağır Keskin Nişancı koyabilirsin!`, 'warn');
+          cancelSelection();
+          return;
+        }
+        if (!isHero && def.id === 'tower-karargah' && getPlayerKarargahCount() >= MAX_KARARGAH) {
+          notify(`Maçta en fazla ${MAX_KARARGAH} Karargah koyabilirsin!`, 'warn');
           cancelSelection();
           return;
         }
@@ -5232,6 +5291,7 @@
     getImage(CASINO_CHIPS_PATH);
     getImage(BUNKER_HAZARD_TEX_PATH);
     getImage(MUZZLE_FLASH_PATH);
+    [1, 2, 3, 4, 5].forEach((lv) => getImage(`towers/karargah_lv${lv}.webp`));
     [1, 2, 3].forEach((lv) => {
       ['idle', 'aim', 'reload'].forEach((pose) => {
         getImage(`towers/agir_sniper_lv${lv}_${pose}.png`);
