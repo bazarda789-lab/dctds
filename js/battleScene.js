@@ -1045,6 +1045,12 @@
       const aimImg = getImage(aimPath);
       if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
     }
+    if (u.def && u.def.id === 'tower-keskin' && (u.sniperAimTimer || 0) > 0) {
+      const lv = Math.max(1, Math.min(3, u.level || 1));
+      const aimPath = `towers/ghillie_sniper_lv${lv}_aim.webp`;
+      const aimImg = getImage(aimPath);
+      if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
+    }
     return (u.computed && u.computed.image) || u.def.image;
   }
 
@@ -1092,6 +1098,7 @@
       shotgunAimTimer: 0,
       piyadeAimTimer: 0,
       vsdAimTimer: 0,
+      sniperAimTimer: 0,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -2134,6 +2141,7 @@
         spawnBulletSprite(muzzle.u, muzzle.v, target.u + spreadU, target.v + spreadV, BULLET_SHOTGUN_PATH, '#fb923c', 18, 0.11);
       }
     } else if (u.def.id === 'tower-keskin') {
+      u.sniperAimTimer = 0.58;
       const trailCol = u.level >= 3 ? '#f59e0b' : '#38bdf8';
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 22, 0.085);
     } else if (u.def.id === 'tower-agir-sniper') {
@@ -2746,6 +2754,7 @@
       if (u.shotgunAimTimer > 0) u.shotgunAimTimer = Math.max(0, u.shotgunAimTimer - dt);
       if (u.piyadeAimTimer > 0) u.piyadeAimTimer = Math.max(0, u.piyadeAimTimer - dt);
       if (u.vsdAimTimer > 0) u.vsdAimTimer = Math.max(0, u.vsdAimTimer - dt);
+      if (u.sniperAimTimer > 0) u.sniperAimTimer = Math.max(0, u.sniperAimTimer - dt);
       if (u.tempSpeedTimer > 0) {
         u.tempSpeedTimer -= dt;
         if (u.tempSpeedTimer <= 0) u.tempSpeedMult = 1;
@@ -5141,6 +5150,7 @@
       getImage(`towers/shotgun_lv${lv}_aim.png`);
       getImage(`towers/piyade_lv${lv}_aim.png`);
       getImage(`towers/ozel_harekat_vsd_lv${lv}_aim.png`);
+      getImage(`towers/ghillie_sniper_lv${lv}_aim.webp`);
     });
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
