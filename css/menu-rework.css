@@ -2,7 +2,7 @@
    DCTDS — MENÜ PAKETİ REWORK & YERLEŞİM STİLLERİ (EN SON YÜKLENİR)
    Savaş alanı zemini: maps/menu_bg.jpeg
    UI çerçeve/butonlar: ui/panel_frame.png, ui/btn_primary.png, ui/btn_secondary.png
-   (?v=20261226_vss_aim_wave_lock)
+   (?v=20261226_shotgun_aim)
    ========================================================= */
 
 /* Ana menü aktifken eski radar grid / vignette katmanını gizle */
@@ -20,7 +20,7 @@ body.menu-active #main-menu-screen,
   background-image:
     radial-gradient(circle at 50% 42%, rgba(11, 15, 13, 0.22) 0%, rgba(11, 15, 13, 0.62) 100%),
     linear-gradient(180deg, rgba(11, 15, 13, 0.44) 0%, rgba(11, 15, 13, 0.44) 100%),
-    url('../maps/menu_bg.jpeg?v=20261226_vss_aim_wave_lock');
+    url('../maps/menu_bg.jpeg?v=20261226_shotgun_aim');
   background-size: cover, cover, cover;
   background-position: center, center, center;
   background-repeat: no-repeat;
@@ -112,7 +112,7 @@ body.menu-active #main-menu-screen,
   background-color: rgba(12, 18, 14, 0.88);
   background-image:
     linear-gradient(160deg, rgba(16, 24, 19, 0.68), rgba(9, 14, 11, 0.78)),
-    url('../ui/panel_frame.png?v=20261226_vss_aim_wave_lock');
+    url('../ui/panel_frame.png?v=20261226_shotgun_aim');
   background-size: 100% 100%, 100% 100%;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
@@ -177,7 +177,7 @@ body.menu-active #main-menu-screen,
   border-radius: 10px;
   overflow: visible;
   background-color: transparent;
-  background-image: url('../ui/btn_primary.png?v=20261226_vss_aim_wave_lock');
+  background-image: url('../ui/btn_primary.png?v=20261226_shotgun_aim');
   background-size: 100% 100%;
   background-position: center;
   background-repeat: no-repeat;
@@ -239,7 +239,7 @@ body.menu-active #main-menu-screen,
   background-color: rgba(18, 26, 21, 0.9);
   background-image:
     linear-gradient(180deg, rgba(24, 34, 28, 0.56), rgba(11, 17, 13, 0.72)),
-    url('../ui/btn_secondary.png?v=20261226_vss_aim_wave_lock');
+    url('../ui/btn_secondary.png?v=20261226_shotgun_aim');
   background-size: 100% 100%, 100% 100%;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;

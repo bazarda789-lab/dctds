@@ -1027,6 +1027,12 @@
       const aimImg = getImage(aimPath);
       if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
     }
+    if (u.def && u.def.id === 'tower-pompali' && (u.shotgunAimTimer || 0) > 0) {
+      const lv = Math.max(1, Math.min(3, u.level || 1));
+      const aimPath = `towers/shotgun_lv${lv}_aim.png`;
+      const aimImg = getImage(aimPath);
+      if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
+    }
     return (u.computed && u.computed.image) || u.def.image;
   }
 
@@ -1071,6 +1077,7 @@
       heavyCycle: 18.0,
       aimTarget: null,
       vssAimTimer: 0,
+      shotgunAimTimer: 0,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -2104,6 +2111,7 @@
     const extraKnockback = isPlayer && u.def.id === 'tower-pompali' && hasPlayerHeroId('hero-arhan-hoca') ? 0.026 : 0;
 
     if (u.def.id === 'tower-pompali') {
+      u.shotgunAimTimer = 0.42;
       const rays = Math.min(4, Math.max(2, Math.round((c.pellets || 5) * 0.5)));
       for (let r = 0; r < rays; r += 1) {
         const spreadU = (Math.random() - 0.5) * 0.036;
@@ -2700,6 +2708,7 @@
     game.units.forEach((u) => {
       if (u.animTimer > 0) u.animTimer = Math.max(0, u.animTimer - dt);
       if (u.vssAimTimer > 0) u.vssAimTimer = Math.max(0, u.vssAimTimer - dt);
+      if (u.shotgunAimTimer > 0) u.shotgunAimTimer = Math.max(0, u.shotgunAimTimer - dt);
       if (u.tempSpeedTimer > 0) {
         u.tempSpeedTimer -= dt;
         if (u.tempSpeedTimer <= 0) u.tempSpeedMult = 1;
@@ -5092,6 +5101,7 @@
         getImage(`towers/agir_sniper_lv${lv}_${pose}.png`);
       });
       getImage(`towers/vss_lv${lv}_aim.png`);
+      getImage(`towers/shotgun_lv${lv}_aim.png`);
     });
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
