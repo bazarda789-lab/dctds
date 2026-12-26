@@ -2234,7 +2234,8 @@
       const distRatio = Math.max(0, Math.min(1, dist / Math.max(0.01, u.range)));
       const closeMult = 1 + (1 - distRatio) * 1.5;
       const finalDmg = dmg * closeMult;
-      const trailCol = closeMult >= 1.85 ? '#10b981' : '#a855f7';
+      const isBearSkin = Boolean(u.skin && u.skin.id === 'skin-firat-ayi-postlu');
+      const trailCol = isBearSkin ? '#fbbf24' : closeMult >= 1.85 ? '#10b981' : '#a855f7';
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, trailCol, 18, 0.085);
       spawnSmokeBurst(muzzle.u, muzzle.v, 'rgba(226, 232, 240, 0.6)', 2, 0.014);
       damageZombie(target, finalDmg, { sourceUnit: u, armorPierce: true });
@@ -2278,11 +2279,12 @@
 
       if (br.visualAcc >= 0.055) {
         br.visualAcc = 0;
+        const isBearRain = Boolean(br.owner && br.owner.skin && br.owner.skin.id === 'skin-firat-ayi-postlu');
         for (let k = 0; k < 3; k += 1) {
           const tu = 0.04 + Math.random() * 0.42;
           const tv = 0.12 + Math.random() * 0.78;
           const fu = tu - 0.04 + (Math.random() - 0.5) * 0.04;
-          spawnBulletSprite(fu, -0.05, tu, tv, BULLET_VSS_PATH, '#10b981', 16, 0.14);
+          spawnBulletSprite(fu, -0.05, tu, tv, BULLET_VSS_PATH, isBearRain ? '#fbbf24' : '#10b981', 16, 0.14);
           if (k === 0) spawnSmokeBurst(tu, tv, '#fbbf24', 2, 0.016);
         }
       }

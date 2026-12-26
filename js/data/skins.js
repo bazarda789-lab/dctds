@@ -200,5 +200,36 @@ window.TDData.skins = [
     hasCustomVfx: true,
     vfxNote: 'Mistik Efekt: Sığınak zırh dokulu kart & Elektrik Tuzağı altı zırhlı tehlike kaplaması!',
     description: 'Mistik kostüm! Zırhlı tehlike dokulu sığınak prototipi ve güçlendirilmiş tuzak kaplaması.'
+  },
+  {
+    id: 'skin-firat-orman-izcisi',
+    heroId: 'hero-ayibogan-firat',
+    name: 'Orman İzcisi Fırat',
+    rarity: 'rare',
+    rarityLabel: 'Nadir',
+    image: 'skins/firat_orman_izcisi.png',
+    hasCustomVfx: false,
+    description: 'Orman kamuflajlı izci donanımıyla 9x39 manyağı Ayıboğan Fırat kostümü.'
+  },
+  {
+    id: 'skin-firat-kis-vurgunu',
+    heroId: 'hero-ayibogan-firat',
+    name: 'Kış Vurgunu Fırat',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    image: 'skins/firat_kis_vurgunu.png',
+    hasCustomVfx: false,
+    description: 'Kar cephesi teçhizatlı, dondurucu operasyonlara hazır Ayıboğan Fırat kostümü.'
+  },
+  {
+    id: 'skin-firat-ayi-postlu',
+    heroId: 'hero-ayibogan-firat',
+    name: 'Ayı Postlu Fırat',
+    rarity: 'legendary',
+    rarityLabel: 'Efsanevi',
+    image: 'skins/firat_ayi_postlu.png',
+    hasCustomVfx: true,
+    vfxNote: 'Özel Efekt: Efsanevi altın-amber 9x39 izli mermiler ve altın Mermi Yağmuru!',
+    description: 'Efsanevi kostüm! Ayı postu omuzluğu ve altın-amber 9x39 mermi izleriyle cepheyi titretir.'
   }
 ];
