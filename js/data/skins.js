@@ -232,6 +232,16 @@ window.TDData.skins = [
     vfxNote: 'Özel Efekt: Efsanevi altın-amber 9x39 izli mermiler ve altın Mermi Yağmuru!',
     description: 'Efsanevi kostüm! Ayı postu omuzluğu ve altın-amber 9x39 mermi izleriyle cepheyi titretir.'
   },
+  {
+    id: 'skin-durukan-vokal-chan',
+    heroId: 'hero-agir-komutan-durukan',
+    name: 'Vokal Duruk-chan',
+    rarity: 'epic',
+    rarityLabel: 'Destansı',
+    image: 'skins/durukan_vokal_chan.png',
+    hasCustomVfx: false,
+    description: 'Sahne ışıkları ve yüksek desibel vokal gücüyle cepheye inen Ağır Komutan Durukan kostümü.'
+  },
   // 15. SEVİYE USTALIK ALTIN KOSTÜMLERİ (KASALARDAN ÇIKMAZ — crateExcluded: true)
   {
     id: 'skin-durukan-altin',
