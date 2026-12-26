@@ -484,7 +484,7 @@ window.TDData.towers = [
       damage: 500,
       attackSpeed: 25.0,
       aimDuration: 5.0,
-      reloadPoseDuration: 4.5,
+      reloadPoseDuration: 1.8,
       range: 20.0,
       sfx: 'heavy_sniper_shot',
       laserColor: '#ef4444',

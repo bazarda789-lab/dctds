@@ -2796,11 +2796,12 @@
         speedMult *= Math.max(0.35, 1 - game.globalBuffs.botSpeedPenalty);
       }
 
-      // AĞIR KESKİN NİŞANCI: 25 sn atış döngüsü (0..4.5s reload -> 4.5..20s idle -> 20..25s 5 sn kırmızı lazer kilidi -> ATEŞ!)
+      // AĞIR KESKİN NİŞANCI: 25 sn atış döngüsü (0..1.8s reload -> 1.8..20s idle -> 20..25s 5 sn kırmızı lazer kilidi -> ATEŞ!)
+      // Hedef 5 sn içinde ölürse kalan nişan süresi ASLA sıfırlanmaz; anında sıradaki hedefe kilitlenip devam eder!
       if (!u.isHero && u.def.id === 'tower-agir-sniper') {
         const cycleDur = baseCd || 25.0;
         const aimWindow = (u.def.combat && u.def.combat.aimDuration) || 5.0;
-        const reloadDur = (u.def.combat && u.def.combat.reloadPoseDuration) || 4.5;
+        const reloadDur = (u.def.combat && u.def.combat.reloadPoseDuration) || 1.8;
         const aimStart = Math.max(reloadDur, cycleDur - aimWindow);
 
         u.heavyCycle = (typeof u.heavyCycle === 'number' ? u.heavyCycle : 0) + dt * speedMult;
@@ -2833,7 +2834,7 @@
               u.heavyState = 'reload';
               u.aimTarget = null;
             } else {
-              u.heavyCycle = cycleDur - 0.05;
+              u.heavyCycle = cycleDur;
             }
           }
         }
@@ -3376,40 +3377,48 @@
           ctx.restore();
         }
 
-        // ALEV MAKİNESİ: Tam namlu ucundan (muzzle) kesintisiz titreyen alev püskürtme konisi (flame_stream.png)
+        // AĞIR KESKİN NİŞANCI: 5 sn ince parlak kırmızı lazer çizgisi + Bazrcan dönen nişangah imleci (sniper_reticle.png)
         if (!u.isHero && u.def.id === 'tower-agir-sniper' && u.heavyState === 'aim' && u.aimTarget && !u.aimTarget.dead) {
           const muzzle = getUnitMuzzleNorm(u);
           const mx = muzzle.u * viewW;
           const my = muzzle.v * viewH;
           const zx = u.aimTarget.u * viewW;
-          const zy = u.aimTarget.v * viewH - 18;
+          const zy = u.aimTarget.v * viewH - 22;
           const leftSec = Math.max(0.1, 25 - (u.heavyCycle || 20));
           const progress = Math.max(0, Math.min(1, ((u.heavyCycle || 20) - 20) / 5));
 
           ctx.save();
-          ctx.strokeStyle = `rgba(239, 68, 68, ${0.55 + progress * 0.42})`;
+          // İnce parlak kırmızı lazer çizgisi
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
           ctx.shadowColor = '#ef4444';
-          ctx.shadowBlur = 8 + progress * 10;
-          ctx.lineWidth = 1.6 + progress * 1.4;
-          ctx.setLineDash([8, 4]);
+          ctx.shadowBlur = 8 + progress * 8;
+          ctx.lineWidth = 1.8 + progress * 0.9;
           ctx.beginPath();
           ctx.moveTo(mx, my);
           ctx.lineTo(zx, zy);
           ctx.stroke();
-          ctx.setLineDash([]);
 
-          // Hedef kilit halkası (süre doldukça daralır)
-          const lockR = 26 - progress * 13;
-          ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(zx, zy, lockR, 0, Math.PI * 2);
-          ctx.stroke();
+          // Bazrcan aktif yeteneğindeki dönen dairesel nişangah imleci (sniper_reticle.png) zombiyle birlikte hareket eder
+          ctx.save();
+          ctx.translate(zx, zy);
+          ctx.rotate(performance.now() * 0.004);
+          const reticleImg = getImage(SNIPER_RETICLE_PATH);
+          const retSz = 56 - progress * 12;
+          if (reticleImg && reticleImg.complete && reticleImg.naturalWidth > 0) {
+            ctx.drawImage(reticleImg, -retSz / 2, -retSz / 2, retSz, retSz);
+          } else {
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, retSz * 0.4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
 
           ctx.font = 'bold 11px "Chakra Petch", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#fca5a5';
-          ctx.fillText(`🎯 ${leftSec.toFixed(1)}s`, zx, zy - lockR - 4);
+          ctx.fillText(`🎯 ${leftSec.toFixed(1)}s`, zx, zy - retSz * 0.5 - 4);
           ctx.restore();
         }
 
