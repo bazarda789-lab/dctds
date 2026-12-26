@@ -1039,6 +1039,12 @@
       const aimImg = getImage(aimPath);
       if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
     }
+    if (u.def && u.def.id === 'tower-ozel-harekat-vsd' && (u.vsdAimTimer || 0) > 0) {
+      const lv = Math.max(1, Math.min(3, u.level || 1));
+      const aimPath = `towers/ozel_harekat_vsd_lv${lv}_aim.png`;
+      const aimImg = getImage(aimPath);
+      if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
+    }
     return (u.computed && u.computed.image) || u.def.image;
   }
 
@@ -1085,6 +1091,7 @@
       vssAimTimer: 0,
       shotgunAimTimer: 0,
       piyadeAimTimer: 0,
+      vsdAimTimer: 0,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -2139,6 +2146,7 @@
       u.vssAimTimer = 0.48;
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, '#a855f7', 17, 0.095);
     } else if (u.def.id === 'tower-ozel-harekat-vsd') {
+      u.vsdAimTimer = 0.44;
       const trailCol = u.level >= 3 ? '#38bdf8' : '#a855f7';
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, trailCol, 20, 0.085);
       // Susturuculu VSD hafif namlu dumanı + atış parçacık izi
@@ -2154,24 +2162,33 @@
 
     const effectivePierce = u.def.id === 'tower-vss' ? Math.max(2, c.pierce || 1) : (c.pierce || 1);
 
+    const isPenetrationBlocker = (z) =>
+      Boolean(z && (z.id === 'boss' || z.id === 'mega_boss' || (z.def && z.def.isMegaBoss) || z.id === 'shield' || (z.def && z.def.hasShield)));
+
     const tu = target.u;
     const tv = target.v;
     if (c.aoeRadius > 0) {
-      game.zombies.forEach((z) => {
-        if (!z.dead && z.side === u.side && normDist(z.u, z.v, tu, tv) <= c.aoeRadius) {
-          damageZombie(z, calcDmg(z), dmgOpts);
-          if (c.burnDuration > 0 && z.shieldHp <= 0) {
-            z.burnTimer = Math.max(z.burnTimer, c.burnDuration);
-            z.burnDps = Math.max(z.burnDps, c.burnDps);
+      if (isPenetrationBlocker(target)) {
+        // Boss veya Kalkanlı zombide mermi/splash durur, arkadaki zombilere geçmez!
+        damageZombie(target, calcDmg(target), dmgOpts);
+      } else {
+        game.zombies.forEach((z) => {
+          if (!z.dead && z.side === u.side && normDist(z.u, z.v, tu, tv) <= c.aoeRadius) {
+            damageZombie(z, calcDmg(z), dmgOpts);
+            if (c.burnDuration > 0 && z.shieldHp <= 0) {
+              z.burnTimer = Math.max(z.burnTimer, c.burnDuration);
+              z.burnDps = Math.max(z.burnDps, c.burnDps);
+            }
+            const kb = (c.knockback || 0) + extraKnockback;
+            if (kb > 0 && z.shieldHp <= 0) knockbackZombie(z, kb);
+            if (c.stunDuration > 0) z.stunTimer = Math.max(z.stunTimer, c.stunDuration);
           }
-          const kb = (c.knockback || 0) + extraKnockback;
-          if (kb > 0 && z.shieldHp <= 0) knockbackZombie(z, kb);
-          if (c.stunDuration > 0) z.stunTimer = Math.max(z.stunTimer, c.stunDuration);
-        }
-      });
+        });
+      }
     } else {
       damageZombie(target, calcDmg(target), dmgOpts);
-      if (effectivePierce > 1) {
+      // Boss veya Kalkanlı zombiye çarpan mermi arkadaki diğer zombilere geçmez (no penetration)!
+      if (effectivePierce > 1 && !isPenetrationBlocker(target)) {
         let extra = effectivePierce - 1;
         for (let i = 0; i < game.zombies.length && extra > 0; i += 1) {
           const other = game.zombies[i];
@@ -2179,6 +2196,7 @@
             if (normDist(other.u, other.v, target.u, target.v) <= 0.075) {
               damageZombie(other, calcDmg(other), dmgOpts);
               extra -= 1;
+              if (isPenetrationBlocker(other)) break;
             }
           }
         }
@@ -2306,11 +2324,19 @@
       playSfx('shoot_sniper');
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_SNIPER_PATH, '#38bdf8', 22, 0.085);
       damageZombie(target, dmg, { sourceUnit: u, armorPierce: true });
-      // Yüksek delme (pierce: 2 zombi delme)
-      const second = game.zombies.find(
-        (other) => !other.dead && other !== target && other.side === u.side && normDist(other.u, other.v, target.u, target.v) <= 0.075
-      );
-      if (second) damageZombie(second, dmg * 0.85, { sourceUnit: u, armorPierce: true });
+      // Yüksek delme (Boss veya Kalkanlı zombide durur, arkaya geçmez!)
+      const blockedByTarget =
+        target.id === 'boss' ||
+        target.id === 'mega_boss' ||
+        Boolean(target.def && target.def.isMegaBoss) ||
+        target.id === 'shield' ||
+        Boolean(target.def && target.def.hasShield);
+      if (!blockedByTarget) {
+        const second = game.zombies.find(
+          (other) => !other.dead && other !== target && other.side === u.side && normDist(other.u, other.v, target.u, target.v) <= 0.075
+        );
+        if (second) damageZombie(second, dmg * 0.85, { sourceUnit: u, armorPierce: true });
+      }
     } else {
       const isHitman =
         u.def.id === 'hero-bazrcan' &&
@@ -2719,6 +2745,7 @@
       if (u.vssAimTimer > 0) u.vssAimTimer = Math.max(0, u.vssAimTimer - dt);
       if (u.shotgunAimTimer > 0) u.shotgunAimTimer = Math.max(0, u.shotgunAimTimer - dt);
       if (u.piyadeAimTimer > 0) u.piyadeAimTimer = Math.max(0, u.piyadeAimTimer - dt);
+      if (u.vsdAimTimer > 0) u.vsdAimTimer = Math.max(0, u.vsdAimTimer - dt);
       if (u.tempSpeedTimer > 0) {
         u.tempSpeedTimer -= dt;
         if (u.tempSpeedTimer <= 0) u.tempSpeedMult = 1;
@@ -5113,6 +5140,7 @@
       getImage(`towers/vss_lv${lv}_aim.png`);
       getImage(`towers/shotgun_lv${lv}_aim.png`);
       getImage(`towers/piyade_lv${lv}_aim.png`);
+      getImage(`towers/ozel_harekat_vsd_lv${lv}_aim.png`);
     });
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 

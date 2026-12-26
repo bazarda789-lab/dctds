@@ -7,7 +7,7 @@ window.TDData.zombies = [
   {
     id: 'walker',
     name: 'Yürüyen Zombi',
-    hp: 46,
+    hp: 51,
     speed: 0.88,
     cost: 25,
     eco: 1.5,
