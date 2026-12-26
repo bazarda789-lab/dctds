@@ -7,7 +7,7 @@ window.TDData.zombies = [
   {
     id: 'walker',
     name: 'Yürüyen Zombi',
-    hp: 56,
+    hp: 46,
     speed: 0.88,
     cost: 25,
     eco: 1.5,
@@ -19,7 +19,7 @@ window.TDData.zombies = [
   {
     id: 'sprinter',
     name: 'Koşucu Zombi',
-    hp: 47,
+    hp: 39,
     speed: 1.85,
     cost: 60,
     eco: 2.5,
@@ -31,7 +31,7 @@ window.TDData.zombies = [
   {
     id: 'armored',
     name: 'Zırhlı Asker',
-    hp: 888,
+    hp: 737,
     speed: 0.66,
     cost: 140,
     eco: 4.5,
@@ -43,7 +43,7 @@ window.TDData.zombies = [
   {
     id: 'camo',
     name: 'Kamuflajlı',
-    hp: 129,
+    hp: 107,
     speed: 1.12,
     cost: 170,
     eco: 5,
@@ -56,7 +56,7 @@ window.TDData.zombies = [
   {
     id: 'toxic',
     name: 'Toksik Zombi',
-    hp: 204,
+    hp: 169,
     speed: 1.01,
     cost: 220,
     eco: 6,
@@ -75,7 +75,7 @@ window.TDData.zombies = [
   {
     id: 'medic',
     name: 'Doktor Zombi',
-    hp: 220,
+    hp: 183,
     speed: 0.90,
     cost: 240,
     eco: 6,
@@ -94,8 +94,8 @@ window.TDData.zombies = [
   {
     id: 'shield',
     name: 'Kalkanlı',
-    hp: 171,
-    shieldHp: 236,
+    hp: 142,
+    shieldHp: 196,
     speed: 0.75,
     shieldBreakSpeedMult: 1.4,
     cost: 280,
@@ -109,7 +109,7 @@ window.TDData.zombies = [
   {
     id: 'bomber',
     name: 'Bomba Zombisi',
-    hp: 155,
+    hp: 129,
     speed: 1.63,
     cost: 320,
     eco: -10,
@@ -127,7 +127,7 @@ window.TDData.zombies = [
   {
     id: 'boss',
     name: 'Dev Boss',
-    hp: 2791,
+    hp: 2317,
     speed: 0.44,
     cost: 1800,
     eco: -35,
@@ -147,7 +147,7 @@ window.TDData.zombies = [
   {
     id: 'mega_boss',
     name: 'DEV BOSS ZOMBİ',
-    hp: 8587,
+    hp: 7127,
     speed: 0.37,
     cost: 3200,
     eco: -50,

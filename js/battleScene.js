@@ -211,6 +211,7 @@
       ecoFill: document.getElementById('hud-eco-fill'),
       roundLabel: document.getElementById('hud-round-label'),
       roundTimerFill: document.getElementById('hud-round-timer-fill'),
+      waveStatusLabel: document.getElementById('hud-wave-status'),
       botHp: document.getElementById('hud-bot-hp'),
       opponentLabel: document.getElementById('hud-opponent-label'),
       bossHealthBanner: document.getElementById('boss-health-banner'),
@@ -831,7 +832,7 @@
   /* =========================================================
      ZOMBİ SPAWN, HASAR & ÖZEL ÖLÜM MEKANİKLERİ
      ========================================================= */
-  function spawnZombie(zombieId, side, startWpIdx = 0, customPos = null) {
+  function spawnZombie(zombieId, side, startWpIdx = 0, customPos = null, isWaveNatural = false) {
     const def = ZOMBIES_DATA().find((z) => z.id === zombieId) || ZOMBIES_DATA()[0];
     if (!def) return null;
 
@@ -841,8 +842,8 @@
     const u = startPt.u + (Math.random() - 0.5) * 0.01;
     const v = startPt.v + (Math.random() - 0.5) * 0.012;
 
-    // Tur ilerledikçe zombi canı kademeli olarak güçlenir (+%4.5 / tur)
-    const roundScale = 1 + Math.max(0, (game.round || 1) - 1) * 0.045;
+    // Tur ilerledikçe zombi canı dengeli şekilde güçlenir (+%3.6 / tur)
+    const roundScale = 1 + Math.max(0, (game.round || 1) - 1) * 0.036;
     const scaledHp = Math.round(def.hp * roundScale);
     const scaledShield = def.shieldHp ? Math.round(def.shieldHp * roundScale) : 0;
 
@@ -851,6 +852,7 @@
       id: def.id,
       def,
       side,
+      isWaveNatural: Boolean(isWaveNatural),
       waypoints,
       wpIndex: Math.max(1, startWpIdx + 1),
       u,
@@ -955,6 +957,9 @@
     if (z.dead) return;
     z.dead = true;
     playSfx('zombie_die');
+    if (z.side === 'player' && z.isWaveNatural) {
+      game.waveClearedPlayer = Math.min(game.waveTotalPlayer || 1, (game.waveClearedPlayer || 0) + 1);
+    }
 
     const bounty = Math.max(6, Math.round(z.def.cost * 0.25));
     if (z.side === 'player') {
@@ -1016,6 +1021,12 @@
       if (img && img.complete && img.naturalWidth > 0) return primary;
       return `towers/agir_sniper_lv1_${pose}.png`;
     }
+    if (u.def && u.def.id === 'tower-vss' && (u.vssAimTimer || 0) > 0) {
+      const lv = Math.max(1, Math.min(3, u.level || 1));
+      const aimPath = `towers/vss_lv${lv}_aim.png`;
+      const aimImg = getImage(aimPath);
+      if (aimImg && aimImg.complete && aimImg.naturalWidth > 0) return aimPath;
+    }
     return (u.computed && u.computed.image) || u.def.image;
   }
 
@@ -1059,6 +1070,7 @@
       heavyState: 'idle',
       heavyCycle: 18.0,
       aimTarget: null,
+      vssAimTimer: 0,
       flameActive: false,
       flameAngle: 0,
       animTimer: 0,
@@ -1917,12 +1929,15 @@
     }
 
     // Zombileri bir anda yığmak yerine nefes alan aralıklı zamanlama ile gönder
+    game.waveTotalPlayer = wave.length;
+    game.waveClearedPlayer = 0;
+    game.waitingForWaveClear = false;
     const spacing = Math.max(0.58, 1.18 - roundNum * 0.045);
     wave.forEach((zId, idx) => {
       const groupGap = Math.floor(idx / 3) * 0.45;
       const delay = idx * spacing + groupGap;
-      game.pendingSpawns.push({ delay, zombieId: zId, side: 'player' });
-      game.pendingSpawns.push({ delay, zombieId: zId, side: 'bot' });
+      game.pendingSpawns.push({ delay, zombieId: zId, side: 'player', isWaveNatural: true });
+      game.pendingSpawns.push({ delay, zombieId: zId, side: 'bot', isWaveNatural: true });
     });
   }
 
@@ -2105,6 +2120,7 @@
       spawnSmokeBurst(muzzle.u, muzzle.v, '#f8fafc', 5, 0.025);
       if (isPlayer) triggerScreenShake(u.level >= 3 ? 0.28 : 0.18, u.level >= 3 ? 8 : 5);
     } else if (u.def.id === 'tower-vss') {
+      u.vssAimTimer = 0.48;
       spawnBulletSprite(muzzle.u, muzzle.v, target.u, target.v, BULLET_VSS_PATH, '#a855f7', 17, 0.095);
     } else if (u.def.id === 'tower-ozel-harekat-vsd') {
       const trailCol = u.level >= 3 ? '#38bdf8' : '#a855f7';
@@ -2389,11 +2405,17 @@
       game.botCash += Math.round(game.botEco * botMult);
     }
 
-    // 15s Tur
-    game.roundTimer += dt;
+    // 15s Tur + Tur Başlama Kilidi: Mevcut turdaki TÜM zombiler temizlenmeden yeni tur ASLA başlamaz!
+    const hasAlivePlayerZombies = game.zombies.some((z) => !z.dead && z.side === 'player');
+    const hasPendingPlayerSpawns = game.pendingSpawns.some((s) => s.side === 'player');
+    game.roundTimer = Math.min(ROUND_INTERVAL, game.roundTimer + dt);
     if (game.roundTimer >= ROUND_INTERVAL) {
-      game.roundTimer -= ROUND_INTERVAL;
-      game.round += 1;
+      if (hasAlivePlayerZombies || hasPendingPlayerSpawns) {
+        game.waitingForWaveClear = true;
+      } else {
+        game.waitingForWaveClear = false;
+        game.roundTimer = 0;
+        game.round += 1;
 
       // Maç içi Komutan otomatik XP kazanımı (her tur sonunda)
       if (game.playerHeroUnit) {
@@ -2445,6 +2467,7 @@
       }
 
       queueNaturalWave(game.round);
+      }
     }
 
     // Zehirli Pasta Alanları & Elektrik Tuzağı (Üstün Yaşam Formu)
@@ -2507,7 +2530,7 @@
       game.pendingSpawns[i].delay -= dt;
       if (game.pendingSpawns[i].delay <= 0) {
         const s = game.pendingSpawns[i];
-        spawnZombie(s.zombieId, s.side);
+        spawnZombie(s.zombieId, s.side, 0, null, Boolean(s.isWaveNatural));
         game.pendingSpawns.splice(i, 1);
       }
     }
@@ -2592,6 +2615,9 @@
       if (!wp) {
         z.dead = true;
         game.zombies.splice(i, 1);
+        if (z.side === 'player' && z.isWaveNatural) {
+          game.waveClearedPlayer = Math.min(game.waveTotalPlayer || 1, (game.waveClearedPlayer || 0) + 1);
+        }
         if (z.side === 'player') {
           game.playerHp = Math.max(0, game.playerHp - z.def.leakDamage);
           syncOnlineMyState();
@@ -2673,6 +2699,7 @@
 
     game.units.forEach((u) => {
       if (u.animTimer > 0) u.animTimer = Math.max(0, u.animTimer - dt);
+      if (u.vssAimTimer > 0) u.vssAimTimer = Math.max(0, u.vssAimTimer - dt);
       if (u.tempSpeedTimer > 0) {
         u.tempSpeedTimer -= dt;
         if (u.tempSpeedTimer <= 0) u.tempSpeedMult = 1;
@@ -4328,7 +4355,19 @@
     hud.ecoFill.style.width = `${Math.min(100, (game.ecoTimer / ECO_INTERVAL) * 100)}%`;
 
     hud.roundLabel.textContent = `TUR ${game.round}`;
-    hud.roundTimerFill.style.width = `${Math.min(100, (game.roundTimer / ROUND_INTERVAL) * 100)}%`;
+    const waveTotal = Math.max(1, game.waveTotalPlayer || 1);
+    const waveCleared = Math.min(waveTotal, game.waveClearedPlayer || 0);
+    const wavePct = Math.min(100, Math.round((waveCleared / waveTotal) * 100));
+    hud.roundTimerFill.style.width = `${wavePct}%`;
+    if (hud.waveStatusLabel) {
+      if (game.waitingForWaveClear) {
+        hud.waveStatusLabel.textContent = `⚠️ Tüm zombileri temizle! (%${wavePct})`;
+        hud.waveStatusLabel.classList.add('hud-wave-status--waiting');
+      } else {
+        hud.waveStatusLabel.textContent = `Tur İlerlemesi: %${wavePct}`;
+        hud.waveStatusLabel.classList.remove('hud-wave-status--waiting');
+      }
+    }
     hud.botHp.textContent = Math.ceil(game.botHp);
 
     if (hud.speedToggleBtn) {
@@ -5052,6 +5091,7 @@
       ['idle', 'aim', 'reload'].forEach((pose) => {
         getImage(`towers/agir_sniper_lv${lv}_${pose}.png`);
       });
+      getImage(`towers/vss_lv${lv}_aim.png`);
     });
     Object.values(SUMMON_IMAGES).forEach((p) => getImage(p));
 
@@ -5083,6 +5123,9 @@
       botEco: 200,
       round: 1,
       roundTimer: 0,
+      waveTotalPlayer: 0,
+      waveClearedPlayer: 0,
+      waitingForWaveClear: false,
       ecoTimer: 0,
       botDecisionTimer: 2.2,
       zombiesDefeated: 0,
